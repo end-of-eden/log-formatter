@@ -2043,6 +2043,33 @@
     height:100%;
     object-fit:cover;
   }
+  /* <PhoneMessage> cards: a dark phone notification with the original line and its translation. */
+  .writer-phone{
+    margin:18px 0;
+    padding:14px 18px 10px;
+    border-radius:14px;
+    background:#2b2c31;
+    color:#f3f3f5;
+    line-height:1.5;
+    text-align:left;
+    user-select:none;
+    -webkit-user-select:none;
+  }
+  .writer-phone-sender{
+    margin:0 0 10px;
+    padding-bottom:8px;
+    border-bottom:1px solid rgba(255,255,255,.12);
+    color:#d9dade;
+    font-size:.82em;
+    font-weight:700;
+  }
+  .writer-phone-message + .writer-phone-sender{margin-top:14px;}
+  .writer-phone-message + .writer-phone-message{margin-top:12px;}
+  .writer-phone-text{color:#fff;font-weight:600;font-size:1.04em;white-space:pre-wrap;}
+  .writer-phone-translation{margin-top:6px;color:#a8aab1;font-size:.88em;white-space:pre-wrap;}
+  .writer-phone-time{margin-top:2px;color:#8a8c93;font-size:.75em;text-align:right;}
+  #writerCanvas .writer-phone{cursor:default;}
+  #writerCanvas .writer-phone.is-selected{outline:2px solid rgba(192,57,43,.75);outline-offset:2px;}
   .writer-inline-chat{
     position:relative;
     display:flex;
@@ -5839,7 +5866,7 @@ const writerCharCount = document.getElementById('writerCharCount');
 const writerTidyButton = document.getElementById('writerTidyButton');
 const writerTidyLabel = document.getElementById('writerTidyLabel');
 const writerGraphemes = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('ko',{granularity:'grapheme'}) : null;
-const WRITER_NON_TEXT = '.writer-inline-chat-name,.writer-inline-chat-time,.writer-discord-time,.writer-bubble-delete,.writer-image';
+const WRITER_NON_TEXT = '.writer-phone-sender,.writer-phone-time,.writer-inline-chat-name,.writer-inline-chat-time,.writer-discord-time,.writer-bubble-delete,.writer-image';
 // Only words a reader sees: skip chat names/times and the markup whitespace between blocks.
 function isWriterReadableText(node){
   const parent = node.parentElement;
@@ -6565,6 +6592,86 @@ const writerPopoverObserver = new MutationObserver(records => records.forEach(re
 writerPopovers.forEach(menu => writerPopoverObserver.observe(menu,{attributes:true,attributeFilter:['hidden']}));
 window.addEventListener('resize', () => writerPopovers.forEach(fitWriterPopover),{passive:true});
 
+// <PhoneMessage owner=".." recipient=".." messages={[{sender,message,translation,time}]} />
+// pasted as text becomes a phone-message card; text around the tags stays text.
+function parseWriterPhoneMessages(text){
+  if(!/<PhoneMessage\b/.test(text)) return null;
+  const blocks = [];
+  let found = false;
+  let last = 0;
+  const pushText = chunk => {
+    chunk.split(/\n\s*\n/).map(value => value.trim()).filter(Boolean).forEach(value => {
+      const paragraph = document.createElement('p');
+      paragraph.innerHTML = escapeHtml(value).replace(/\n/g,'<br>');
+      blocks.push(paragraph);
+    });
+  };
+  for(const match of text.matchAll(/<PhoneMessage\b([\s\S]*?)\/>/g)){
+    const attributes = match[1];
+    const json = attributes.match(/messages=\{([\s\S]*)\}\s*$/);
+    let messages = null;
+    try{ messages = json ? JSON.parse(json[1]) : null; }catch{ messages = null; }
+    if(!Array.isArray(messages)) continue;
+    pushText(text.slice(last,match.index));
+    last = match.index + match[0].length;
+    found = true;
+    const attribute = name => attributes.match(new RegExp(`${name}="([^"]*)"`))?.[1] || '';
+    const card = document.createElement('div');
+    card.className = 'writer-phone';
+    card.contentEditable = 'false';
+    card.dataset.owner = attribute('owner');
+    card.dataset.recipient = attribute('recipient');
+    let previousSender = null;
+    card.innerHTML = messages.map(item => {
+      const sender = String(item?.sender ?? '');
+      const header = sender !== previousSender ? `<div class="writer-phone-sender">${escapeHtml(sender)}</div>` : '';
+      previousSender = sender;
+      return header + '<div class="writer-phone-message">'
+        + `<div class="writer-phone-text">${escapeHtml(String(item?.message ?? ''))}</div>`
+        + (item?.translation ? `<div class="writer-phone-translation">${escapeHtml(String(item.translation))}</div>` : '')
+        + (item?.time ? `<div class="writer-phone-time">${escapeHtml(String(item.time))}</div>` : '')
+        + '</div>';
+    }).join('');
+    blocks.push(card);
+  }
+  if(!found) return null;
+  pushText(text.slice(last));
+  return blocks;
+}
+// Insert top-level blocks at the caret, splitting the paragraph it sits in.
+function insertWriterBlocks(blocks){
+  const selection = window.getSelection();
+  const range = selection?.rangeCount && writerCanvas.contains(selection.anchorNode)
+    ? selection.getRangeAt(0)
+    : (() => { const end = document.createRange(); end.selectNodeContents(writerCanvas); end.collapse(false); return end; })();
+  range.deleteContents();
+  const marker = document.createElement('span');
+  range.insertNode(marker);
+  while(marker.parentNode !== writerCanvas){
+    const parent = marker.parentNode;
+    const after = parent.cloneNode(false);
+    after.removeAttribute('id');
+    while(marker.nextSibling) after.appendChild(marker.nextSibling);
+    parent.after(marker);
+    if(after.textContent.trim() || after.querySelector('img,br')) marker.after(after);
+    if(!parent.textContent.trim() && !parent.querySelector('img')) parent.remove();
+  }
+  marker.replaceWith(...blocks);
+  const lastBlock = blocks.at(-1);
+  let tail = lastBlock.nextElementSibling;
+  if(!tail || !tail.matches('p,div') || tail.matches('.writer-phone,.writer-inline-chat')){
+    tail = document.createElement('p');
+    tail.innerHTML = '<br>';
+    lastBlock.after(tail);
+  }
+  const caret = document.createRange();
+  caret.selectNodeContents(tail);
+  caret.collapse(true);
+  selection.removeAllRanges();
+  selection.addRange(caret);
+  rememberWriterRange();
+  queueWriterSave();
+}
 writerCanvas.addEventListener('paste', async event => {
   const clipboard = event.clipboardData || window.clipboardData;
   const imageFiles = [...(event.clipboardData?.items || [])]
@@ -6578,6 +6685,12 @@ writerCanvas.addEventListener('paste', async event => {
     return;
   }
   const plainText = clipboard.getData('text/plain');
+  const phoneBlocks = parseWriterPhoneMessages(plainText);
+  if(phoneBlocks){
+    event.preventDefault();
+    insertWriterBlocks(phoneBlocks);
+    return;
+  }
   if(writerCategory.value === '메신저형'){
     const messengerSegments = parseWriterMessengerText(plainText);
     if(messengerSegments){
