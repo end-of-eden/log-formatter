@@ -6684,23 +6684,23 @@ writerCanvas.addEventListener('paste', async event => {
     for(const file of imageFiles) await readWriterImage(file);
     return;
   }
-  const plainText = clipboard.getData('text/plain');
+  event.preventDefault();
+  importWriterContent(clipboard.getData('text/plain'),clipboard.getData('text/html'));
+});
+// Text arriving by paste or from the browser extension goes through the same cleanup.
+function importWriterContent(plainText,richHtml){
   const phoneBlocks = parseWriterPhoneMessages(plainText);
   if(phoneBlocks){
-    event.preventDefault();
     insertWriterBlocks(phoneBlocks);
     return;
   }
   if(writerCategory.value === '메신저형'){
     const messengerSegments = parseWriterMessengerText(plainText);
     if(messengerSegments){
-      event.preventDefault();
       insertWriterMessengerSegments(messengerSegments);
       return;
     }
   }
-  event.preventDefault();
-  const richHtml = clipboard.getData('text/html');
   if(richHtml){
     const parsed = new DOMParser().parseFromString(richHtml,'text/html');
     parsed.querySelectorAll('script,style,link,meta,iframe,object,embed,form,input,button,textarea,select').forEach(node => node.remove());
@@ -6746,6 +6746,32 @@ writerCanvas.addEventListener('paste', async event => {
   document.execCommand('insertHTML',false,html);
   rememberWriterRange();
   queueWriterSave();
+}
+// The EOE log browser extension hands over a selection from another site: add it at the end.
+window.addEventListener('message', event => {
+  if(event.source !== window || event.data?.source !== 'eoe-log-extension') return;
+  const {text = '',html = ''} = event.data;
+  if(!String(text).trim() && !String(html).trim()) return;
+  if(writerCategory.value === 'HTML'){
+    writerCategory.value = '로그형';
+    writerCategory.dispatchEvent(new Event('change'));
+  }
+  writerCanvas.focus();
+  let last = writerCanvas.lastElementChild;
+  // Start on a fresh line after whatever is already there.
+  if(writerCanvas.textContent.trim() && !(last?.matches('p,div') && !last.textContent.trim())){
+    last = document.createElement('p');
+    last.innerHTML = '<br>';
+    writerCanvas.appendChild(last);
+  }
+  const range = document.createRange();
+  if(last) range.selectNodeContents(last); else range.selectNodeContents(writerCanvas);
+  range.collapse(!last ? false : true);
+  const selection = window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+  importWriterContent(String(text),String(html));
+  writerCanvas.scrollIntoView({block:'end',behavior:'smooth'});
 });
 
 writerCanvas.addEventListener('dragover', event => {

@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "EOE log 발췌",
+  "version": "1.0.0",
+  "description": "웹페이지에서 드래그한 부분을 EOE log 발췌기로 바로 보냅니다.",
+  "permissions": ["contextMenus", "storage", "activeTab", "scripting"],
+  "host_permissions": ["https://end-of-eden.github.io/log-formatter/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "선택한 부분을 EOE log로 보내기" },
+  "commands": {
+    "send-selection": {
+      "suggested_key": { "default": "Alt+Shift+E" },
+      "description": "선택한 부분을 EOE log로 보내기"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://end-of-eden.github.io/log-formatter/*"],
+      "js": ["bridge.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "icons": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" }
+}
