@@ -5391,11 +5391,13 @@ function parseWriterMessengerText(text){
 
 function insertWriterMessengerSegments(segments){
   const style = writerChatStyle.value;
+  // Sides follow who speaks first in the pasted text: first speaker left, the next right, and so on.
+  const speakerOrder = [...new Set(segments.filter(segment => segment.member).map(segment => segment.member.id))];
   const html = segments.map(segment => {
     if(segment.text) return `<p>${escapeHtml(segment.text)}</p>`;
-    const memberIndex = writerMembers.findIndex(member => member.id === segment.member.id);
+    const speakerIndex = speakerOrder.indexOf(segment.member.id);
     return writerChatGroupHtml(segment.member,segment.messages,{
-      right:style === 'bubble' && memberIndex % 2 === 1,
+      right:style === 'bubble' && speakerIndex % 2 === 1,
       style,
       time:segment.time || writerChatTimeValue(),
       fontSize:writerChatFontSize.value
@@ -5603,7 +5605,6 @@ writerCategory.addEventListener('change', () => {
     requestAnimationFrame(() => fitWriterHtmlFrame());
   }else if(writerCategory.value === '메신저형'){
     writerCanvas.dataset.placeholder = '이름: 대사 형식으로 붙여넣으세요.';
-    setTimeout(() => writerInsertMenu.hidden = false,0);
   }else{
     writerCanvas.dataset.placeholder = '로그를 붙여넣거나 입력하세요.';
     writerInsertMenu.hidden = true;
