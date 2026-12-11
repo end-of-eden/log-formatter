@@ -9,7 +9,7 @@ const DEFAULTS = {
 };
 let picked = null;
 let avatars = {};      // speaker name → small data-URL picture
-let members = {};       // speaker name → { nameColor, bubbleColor, side }, like the formatter's 멤버
+let members = {};       // speaker name → { display, nameColor, bubbleColor, place }, like the formatter's 멤버
 let photos = {};        // the backdrop picture, kept between openings
 let pasteTarget = null;  // what the next picked or pasted image is for
 const IS_TAB = new URLSearchParams(location.search).has('tab');
@@ -200,7 +200,15 @@ function groupMessages(root) {
   paintPhotos();
 }
 function memberOf(name) {
-  return { display: name, nameColor: '#C0392B', bubbleColor: '#ECECEF', side: name === '나' ? 'right' : 'left', ...(members[name] || {}) };
+  const saved = members[name] || {};
+  const place = saved.place || 'auto';
+  return { display: name, nameColor: '#C0392B', bubbleColor: '#ECECEF', ...saved, place, side: place === 'auto' ? autoSide(name) : place };
+}
+// 자동: speakers take turns by order of appearance, first on the left, the next on the right, and so on.
+function autoSide(name) {
+  const names = [...new Set([...body.querySelectorAll('.msg')].map(msg => msg.dataset.name))];
+  const index = names.indexOf(name);
+  return index > 0 && index % 2 === 1 ? 'right' : 'left';
 }
 function paintMessages() {
   body.querySelectorAll('.msg').forEach(msg => {
@@ -237,7 +245,7 @@ function renderMembers() {
         <input type="text" class="m-label" title="표시 이름">
         <input type="color" class="m-name" title="이름색">
         <input type="color" class="m-bubble" title="말풍선 색">
-        <select class="m-side"><option value="left">왼쪽</option><option value="right">오른쪽</option></select>`;
+        <select class="m-side"><option value="auto">자동</option><option value="left">왼쪽</option><option value="right">오른쪽</option></select>`;
       box.appendChild(row);
     });
   }
@@ -246,13 +254,13 @@ function renderMembers() {
     paintAvatar(row.querySelector('.m-avatar'), row.dataset.name);
     row.querySelector('.m-name').value = member.nameColor.toLowerCase();
     row.querySelector('.m-bubble').value = member.bubbleColor.toLowerCase();
-    row.querySelector('.m-side').value = member.side;
+    row.querySelector('.m-side').value = member.place;
     const label = row.querySelector('.m-label');
     if (document.activeElement !== label) label.value = member.display;
   });
 }
 function updateMember(name, change) {
-  members[name] = { ...memberOf(name), ...change };
+  members[name] = { ...(members[name] || {}), ...change };
   chrome.storage.local.set({ eoeMembers: members });
   paintMessages();
 }
@@ -483,7 +491,7 @@ $('members').addEventListener('input', event => {
   if (!name) return;
   if (event.target.matches('.m-name')) updateMember(name, { nameColor: event.target.value });
   if (event.target.matches('.m-bubble')) updateMember(name, { bubbleColor: event.target.value });
-  if (event.target.matches('.m-side')) updateMember(name, { side: event.target.value });
+  if (event.target.matches('.m-side')) updateMember(name, { place: event.target.value });
   if (event.target.matches('.m-label')) updateMember(name, { display: event.target.value.trim() || name });
 });
 $('pickBackdrop').addEventListener('click', () => pick({ kind: 'backdrop' }));
