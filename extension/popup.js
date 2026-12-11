@@ -187,6 +187,13 @@ function groupMessages(root) {
       node.before(current);
       if (node.classList.contains('speaker')) { node.remove(); return; }
     }
+    // A narration paragraph (no dialogue) closes the bubble and stays plain text,
+    // except a line in brackets, which is usually the translation of the line above.
+    if (current && !name && node.tagName === 'P' && !node.querySelector('.say, .photo') && !node.classList.contains('photo')
+      && !/^\s*[(（[]/.test(node.textContent)) {
+      current = null;
+      return;
+    }
     if (current) current.querySelector('.bubble').appendChild(node);
   });
   paintMessages();
