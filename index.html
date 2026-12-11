@@ -5404,6 +5404,7 @@ function insertWriterMessengerSegments(segments){
   document.execCommand('insertHTML',false,html);
   mergeAdjacentWriterBubbleGroups();
   focusWriterEditableTail();
+  writerInsertMenu.hidden = true;
   queueWriterSave();
 }
 
@@ -5474,6 +5475,7 @@ writerAddBubble.addEventListener('click', () => {
     writerSelectedBubbleItem = null;
     writerAddBubble.classList.remove('is-editing');
     writerAddBubble.textContent = style === 'discord' ? '채팅 넣기' : '말풍선 넣기';
+    writerInsertMenu.hidden = true;
     queueWriterSave();
     return;
   }
@@ -5494,6 +5496,7 @@ writerAddBubble.addEventListener('click', () => {
     previousGroup.querySelector('.writer-inline-chat-bubbles').insertAdjacentHTML('beforeend',messageHtml);
     writerChatText.value = '';
     focusWriterEditableTail(previousGroup);
+    writerInsertMenu.hidden = true;
     queueWriterSave();
     return;
   }
@@ -5520,6 +5523,7 @@ writerAddBubble.addEventListener('click', () => {
   writerChatText.value = '';
   writerBubbleReplaceRange = null;
   writerAddBubble.textContent = style === 'discord' ? '채팅 넣기' : '말풍선 넣기';
+  writerInsertMenu.hidden = true;
   queueWriterSave();
 });
 writerCanvas.addEventListener('click', event => {
