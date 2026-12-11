@@ -136,7 +136,8 @@ function markLog(root) {
       p.classList.add('speaker');
       return;
     }
-    const named = /^\s*([^\s:："“「*]{1,12})\s*[:：]\s*/.exec(p.firstChild?.nodeType === Node.TEXT_NODE ? p.firstChild.data : '');
+    // "이름: 대사" or Teapot's "이름 | 대사".
+    const named = /^\s*([^:："“「*|｜\n]{1,20}?)\s*[:：|｜]\s*/.exec(p.firstChild?.nodeType === Node.TEXT_NODE ? p.firstChild.data : '');
     if (named) wrapText(p.firstChild, named.index, named.index + named[0].length, 'who');
     if (!hasSay) p.classList.add('narr');
   });
@@ -147,12 +148,16 @@ function markLog(root) {
 function speakerOf(p) {
   if (p.classList.contains('speaker')) return p.textContent.trim();
   const who = p.firstElementChild?.classList.contains('who') ? p.firstElementChild : null;
-  return who ? who.textContent.replace(/[:：]\s*$/, '').trim() : '';
+  return who ? who.textContent.replace(/\s*[:：|｜]\s*$/, '').trim() : '';
 }
+const UNNAMED = '캐릭터';
 function groupMessages(root) {
   let current = null;
+  // No names anywhere (a bare character reply): the dialogue still becomes one character's bubbles.
+  const named = [...root.children].some(node => node.tagName === 'P' && speakerOf(node));
   [...root.children].forEach(node => {
-    const name = node.tagName === 'P' ? speakerOf(node) : '';
+    let name = node.tagName === 'P' ? speakerOf(node) : '';
+    if (!named && !current && node.querySelector?.('.say')) name = UNNAMED;
     if (name && !(current && current.dataset.name === name && !node.classList.contains('speaker'))) {
       current = document.createElement('div');
       current.className = 'msg';
@@ -180,7 +185,7 @@ function groupMessages(root) {
   paintPhotos();
 }
 function memberOf(name) {
-  return { nameColor: '#C0392B', bubbleColor: '#ECECEF', side: name === '나' ? 'right' : 'left', ...(members[name] || {}) };
+  return { display: name, nameColor: '#C0392B', bubbleColor: '#ECECEF', side: name === '나' ? 'right' : 'left', ...(members[name] || {}) };
 }
 function paintMessages() {
   body.querySelectorAll('.msg').forEach(msg => {
@@ -188,14 +193,16 @@ function paintMessages() {
     const member = memberOf(name);
     msg.classList.toggle('mine', member.side === 'right');
     msg.style.setProperty('--bubble', member.bubbleColor);
-    msg.querySelector('.msg-name').style.color = member.nameColor;
+    const label = msg.querySelector('.msg-name');
+    label.textContent = member.display;
+    label.style.color = member.nameColor;
     paintAvatar(msg.querySelector('.avatar'), name);
   });
   renderMembers();
 }
 function paintAvatar(avatar, name) {
   const picture = avatars[name];
-  avatar.textContent = picture ? '' : [...name][0] || '?';
+  avatar.textContent = picture ? '' : [...memberOf(name).display][0] || '?';
   avatar.style.background = picture ? `center / cover no-repeat url("${picture}")` : '';
 }
 // One row per speaker in this log: avatar (click for a picture), name colour, bubble colour, side.
@@ -212,11 +219,10 @@ function renderMembers() {
       row.className = 'member';
       row.dataset.name = name;
       row.innerHTML = `<button type="button" class="avatar m-avatar" title="프로필 사진 (우클릭: 지우기)"></button>
-        <b class="m-label"></b>
+        <input type="text" class="m-label" title="표시 이름">
         <input type="color" class="m-name" title="이름색">
         <input type="color" class="m-bubble" title="말풍선 색">
         <select class="m-side"><option value="left">왼쪽</option><option value="right">오른쪽</option></select>`;
-      row.querySelector('.m-label').textContent = name;
       box.appendChild(row);
     });
   }
@@ -226,6 +232,8 @@ function renderMembers() {
     row.querySelector('.m-name').value = member.nameColor.toLowerCase();
     row.querySelector('.m-bubble').value = member.bubbleColor.toLowerCase();
     row.querySelector('.m-side').value = member.side;
+    const label = row.querySelector('.m-label');
+    if (document.activeElement !== label) label.value = member.display;
   });
 }
 function updateMember(name, change) {
@@ -454,6 +462,7 @@ $('members').addEventListener('input', event => {
   if (event.target.matches('.m-name')) updateMember(name, { nameColor: event.target.value });
   if (event.target.matches('.m-bubble')) updateMember(name, { bubbleColor: event.target.value });
   if (event.target.matches('.m-side')) updateMember(name, { side: event.target.value });
+  if (event.target.matches('.m-label')) updateMember(name, { display: event.target.value.trim() || name });
 });
 $('pickBackdrop').addEventListener('click', () => pick({ kind: 'backdrop' }));
 $('clearBackdrop').addEventListener('click', () => setPhoto('backdrop', null));
