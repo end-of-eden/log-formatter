@@ -233,10 +233,17 @@ function paintMessages() {
   });
   renderMembers();
 }
+// A real <img>, not a CSS background: html2canvas squeezes backgrounds down to their CSS size first,
+// which turned avatars into 30px blurs in the saved image.
 function paintAvatar(avatar, name) {
   const picture = avatars[name];
   avatar.textContent = picture ? '' : [...memberOf(name).display][0] || '?';
-  avatar.style.background = picture ? `center / cover no-repeat url("${picture}")` : '';
+  if (picture) {
+    const image = document.createElement('img');
+    image.alt = '';
+    image.src = picture;
+    avatar.appendChild(image);
+  }
 }
 // One row per speaker in this log: avatar (click for a picture), name colour, bubble colour, side.
 function renderMembers() {
@@ -330,9 +337,11 @@ async function crispAvatars(root, scale) {
     const key = `${name}@${size}`;
     if (!cache[key]) {
       const image = await loadImage(avatars[name]);
+      await image.decode?.();
       cache[key] = drawScaled(image, 0, 0, image.naturalWidth, image.naturalHeight, size, size).toDataURL('image/png');
     }
-    avatar.style.background = `center / 100% 100% no-repeat url("${cache[key]}")`;
+    const image = avatar.querySelector('img');
+    if (image) image.src = cache[key];
   }
 }
 function paintPhotos() {
