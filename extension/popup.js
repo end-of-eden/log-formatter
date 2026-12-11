@@ -275,23 +275,65 @@ function updateMember(name, change) {
   chrome.storage.local.set({ eoeMembers: members });
   paintMessages();
 }
-function shrinkImage(file, maxSide = 160, square = true) {
+// Shrink in halving steps with high-quality smoothing; one big jump down leaves jagged, blurry edges.
+function drawScaled(source, sx, sy, sw, sh, width, height) {
+  let canvas = document.createElement('canvas');
+  canvas.width = sw;
+  canvas.height = sh;
+  let context = canvas.getContext('2d');
+  context.drawImage(source, sx, sy, sw, sh, 0, 0, sw, sh);
+  while (canvas.width / 2 >= width && canvas.height / 2 >= height) {
+    const half = document.createElement('canvas');
+    half.width = Math.round(canvas.width / 2);
+    half.height = Math.round(canvas.height / 2);
+    const halfContext = half.getContext('2d');
+    halfContext.imageSmoothingQuality = 'high';
+    halfContext.drawImage(canvas, 0, 0, half.width, half.height);
+    canvas = half;
+  }
+  const out = document.createElement('canvas');
+  out.width = width;
+  out.height = height;
+  context = out.getContext('2d');
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(canvas, 0, 0, width, height);
+  return out;
+}
+function loadImage(src) {
   return new Promise((resolve, reject) => {
     const image = new Image();
-    image.onload = () => {
-      const canvas = document.createElement('canvas');
-      let sx = 0, sy = 0, sw = image.width, sh = image.height;
-      if (square) { const side = Math.min(sw, sh); sx = (sw - side) / 2; sy = (sh - side) / 2; sw = sh = side; }
-      const ratio = Math.min(1, maxSide / Math.max(sw, sh));
-      canvas.width = Math.round(sw * ratio);
-      canvas.height = Math.round(sh * ratio);
-      canvas.getContext('2d').drawImage(image, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
-      URL.revokeObjectURL(image.src);
-      resolve(canvas.toDataURL('image/jpeg', 0.88));
-    };
+    image.onload = () => resolve(image);
     image.onerror = reject;
-    image.src = URL.createObjectURL(file);
+    image.src = src;
   });
+}
+async function shrinkImage(file, maxSide = 320, square = true) {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = await loadImage(url);
+    let sx = 0, sy = 0, sw = image.naturalWidth, sh = image.naturalHeight;
+    if (square) { const side = Math.min(sw, sh); sx = (sw - side) / 2; sy = (sh - side) / 2; sw = sh = side; }
+    const ratio = Math.min(1, maxSide / Math.max(sw, sh));
+    const canvas = drawScaled(image, sx, sy, sw, sh, Math.round(sw * ratio), Math.round(sh * ratio));
+    return square ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.92);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+// For the export: each avatar redrawn at exactly the pixels it will take, so html2canvas copies it 1:1.
+async function crispAvatars(root, scale) {
+  const cache = {};
+  for (const avatar of root.querySelectorAll('.avatar')) {
+    const name = avatar.closest('.msg')?.dataset.name;
+    if (!name || !avatars[name]) continue;
+    const size = Math.round(avatar.getBoundingClientRect().width * scale) || 60;
+    const key = `${name}@${size}`;
+    if (!cache[key]) {
+      const image = await loadImage(avatars[name]);
+      cache[key] = drawScaled(image, 0, 0, image.naturalWidth, image.naturalHeight, size, size).toDataURL('image/png');
+    }
+    avatar.style.background = `center / 100% 100% no-repeat url("${cache[key]}")`;
+  }
 }
 function paintPhotos() {
   sheet.classList.toggle('has-backdrop', Boolean(photos.backdrop));
@@ -399,6 +441,8 @@ async function loadSelection() {
   renderBody();
 }
 
+// 3× keeps small things like 30px avatars sharp; the sheet comes out 1800px wide.
+const EXPORT_SCALE = 3;
 async function renderPng() {
   const s = settings();
   await document.fonts.ready;
@@ -411,10 +455,11 @@ async function renderPng() {
   if (s.theme === 'transparent') copy.style.background = 'transparent';
   holder.appendChild(copy);
   document.body.appendChild(holder);
+  await crispAvatars(copy, EXPORT_SCALE);
   try {
     return await html2canvas(copy, {
       backgroundColor: s.theme === 'transparent' ? null : s.theme === 'dark' ? '#17181b' : '#ffffff',
-      scale: 2,
+      scale: EXPORT_SCALE,
       useCORS: true
     });
   } finally {
