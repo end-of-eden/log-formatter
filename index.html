@@ -5353,12 +5353,13 @@ function parseWriterMessengerText(text){
       segments.push(current);
       return;
     }
-    const speakerMatch = line.match(/^\s*(?:\[([^\]]+)\]|([^:：]+))\s*[:：]\s*(.*)$/);
+    const speakerMatch = line.match(/^\s*(?:\[([^\]]+)\]|([^:：|｜]+))\s*[:：|｜]\s*(.*)$/);
     const speakerName = (speakerMatch?.[1] || speakerMatch?.[2] || '').trim().toLocaleLowerCase();
     const member = membersByName.get(speakerName);
     if(member){
       recognized += 1;
-      const message = speakerMatch[3].trim();
+      // Name｜"line" — the quotes are dialogue marks, not bubble text.
+      const message = speakerMatch[3].trim().replace(/^["“](.*)["”]$/,'$1');
       if(current?.member.id === member.id && !current.time){
         current.messages.push(message);
       }else{
@@ -5369,7 +5370,11 @@ function parseWriterMessengerText(text){
     }
     if(current){
       const cleanedLine = line.trim().match(/^\[([\s\S]*)\]$/)?.[1] ?? line;
-      if(!cleanedLine.trim() && !current.messages.length) return;
+      // A blank line closes the speaker; narration after it stays a paragraph.
+      if(!cleanedLine.trim()){
+        current = null;
+        return;
+      }
       if(!current.messages.length) current.messages.push('');
       const lastIndex = current.messages.length - 1;
       current.messages[lastIndex] += `${current.messages[lastIndex] ? '\n' : ''}${cleanedLine}`;
