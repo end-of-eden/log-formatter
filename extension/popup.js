@@ -4,7 +4,7 @@ const sheet = $('sheet');
 const body = $('body');
 const controls = ['layout', 'bdOpacity', 'font', 'size', 'lineHeight', 'theme', 'textColor', 'auto', 'sayStyle', 'sayColor', 'narrStyle', 'logName'];
 const DEFAULTS = {
-  layout: 'log', bdOpacity: '30', font: "'Pretendard', sans-serif", size: '10', lineHeight: '1.6', theme: 'light', textColor: '#2d2f33',
+  layout: 'log', bdOpacity: '30', font: "'Pretendard', sans-serif", size: '10', lineHeight: '1.6', theme: 'light', textColor: '#303030',
   auto: 'on', sayStyle: 'bold', sayColor: '#b0352a', narrStyle: 'dim', logName: ''
 };
 let picked = null;
@@ -303,7 +303,7 @@ function mixHex(a, b, amount) {
   const [x, y] = [parse(a), parse(b)];
   return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * amount).toString(16).padStart(2, '0')).join('');
 }
-const TEXT_DEFAULTS = { light: '#2d2f33', dark: '#ece9e1', transparent: '#2d2f33' };
+const TEXT_DEFAULTS = { light: '#303030', dark: '#ece9e1', transparent: '#303030' };
 let lastTheme = null;
 
 function settings() {
@@ -529,6 +529,7 @@ chrome.storage.local.get(['eoePopupSettings', 'eoeAvatars', 'eoePhotos', 'eoeMem
   photos = eoePhotos || {};
   if (IS_TAB) document.body.classList.add('tab');
   const saved = { ...DEFAULTS, ...(eoePopupSettings || {}) };
+  if (saved.textColor === '#2d2f33') saved.textColor = '#303030'; // the old default
   controls.forEach(id => { if (saved[id] != null) $(id).value = saved[id]; });
   lastTheme = $('theme').value;
   applySettings();
