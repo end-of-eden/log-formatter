@@ -194,7 +194,17 @@ function groupMessages(root) {
       current = null;
       return;
     }
-    if (current) current.querySelector('.bubble').appendChild(node);
+    if (current) {
+      const bubble = current.querySelector('.bubble');
+      const last = bubble.lastElementChild;
+      // A bracketed translation on its own line joins the bubble right above it.
+      if (last && !last.classList.contains('photo') && node.tagName === 'P' && /^\s*[(（[]/.test(node.textContent)) {
+        last.append(document.createElement('br'), ...node.childNodes);
+        node.remove();
+        return;
+      }
+      bubble.appendChild(node);
+    }
   });
   paintMessages();
   paintPhotos();
