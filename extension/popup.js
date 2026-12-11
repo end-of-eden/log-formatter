@@ -66,8 +66,8 @@ function cleanSelection({ html, text }, keepColors) {
 // Tell dialogue from narration so each can be styled on its own.
 // "quoted" / “quoted” / 「quoted」 runs are dialogue, *starred* or italic runs are actions,
 // a short line on its own before others is a speaker name, "이름: 대사" gets its name marked.
-const OPEN_QUOTES = '"“「『';
-const CLOSE_FOR = { '"': '"', '“': '”', '「': '」', '『': '』' };
+const OPEN_QUOTES = '"“「『＂″〝';
+const CLOSE_FOR = { '"': '"', '“': '”', '「': '」', '『': '』', '＂': '＂', '″': '″', '〝': '〞' };
 function textNodesOf(element) {
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
   const nodes = [];
@@ -329,6 +329,8 @@ function applySettings() {
     s.auto === 'on' ? `auto say-${s.sayStyle} ${[...s.narrStyle].map(k => `narr-${k}`).join(' ')}` : ''].filter(Boolean).join(' ');
   sheet.style.color = s.textColor;
   sheet.style.setProperty('--sayink', s.textColor);
+  // Bubbles stay light on a dark sheet, so their text keeps a dark colour there.
+  sheet.style.setProperty('--bubble-ink', s.theme === 'dark' ? '#303236' : s.textColor);
   sheet.style.setProperty('--say', s.sayColor);
   ['sayStyle', 'sayColor'].forEach(id => { $(id).disabled = s.auto !== 'on'; });
   document.querySelectorAll('#narrButtons button').forEach(button => {
