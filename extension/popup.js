@@ -2,14 +2,15 @@
 const $ = id => document.getElementById(id);
 const sheet = $('sheet');
 const body = $('body');
-const controls = ['layout', 'bubbleColor', 'myName', 'sideLayout', 'bdOpacity', 'font', 'size', 'lineHeight', 'theme', 'textColor', 'auto', 'sayStyle', 'sayColor', 'narrStyle', 'logName'];
+const controls = ['layout', 'bdOpacity', 'font', 'size', 'lineHeight', 'theme', 'textColor', 'auto', 'sayStyle', 'sayColor', 'narrStyle', 'logName'];
 const DEFAULTS = {
-  layout: 'log', bubbleColor: '#ececef', myName: '나', sideLayout: 'none', bdOpacity: '30', font: "'Pretendard', sans-serif", size: '10', lineHeight: '1.6', theme: 'light', textColor: '#2d2f33',
+  layout: 'log', bdOpacity: '30', font: "'Pretendard', sans-serif", size: '10', lineHeight: '1.6', theme: 'light', textColor: '#2d2f33',
   auto: 'on', sayStyle: 'bold', sayColor: '#b0352a', narrStyle: 'dim', logName: ''
 };
 let picked = null;
 let avatars = {};      // speaker name → small data-URL picture
-let photos = {};        // side and backdrop pictures, kept between openings
+let members = {};       // speaker name → { nameColor, bubbleColor, side }, like the formatter's 멤버
+let photos = {};        // the backdrop picture, kept between openings
 let pasteTarget = null;  // what the next picked or pasted image is for
 const IS_TAB = new URLSearchParams(location.search).has('tab');
 
@@ -178,16 +179,59 @@ function groupMessages(root) {
   paintMessages();
   paintPhotos();
 }
+function memberOf(name) {
+  return { nameColor: '#C0392B', bubbleColor: '#ECECEF', side: name === '나' ? 'right' : 'left', ...(members[name] || {}) };
+}
 function paintMessages() {
-  const mine = $('myName').value.split(',').map(name => name.trim()).filter(Boolean);
   body.querySelectorAll('.msg').forEach(msg => {
     const name = msg.dataset.name;
-    msg.classList.toggle('mine', mine.includes(name));
-    const avatar = msg.querySelector('.avatar');
-    const picture = avatars[name];
-    avatar.textContent = picture ? '' : [...name][0] || '?';
-    avatar.style.background = picture ? `center / cover no-repeat url("${picture}")` : '';
+    const member = memberOf(name);
+    msg.classList.toggle('mine', member.side === 'right');
+    msg.style.setProperty('--bubble', member.bubbleColor);
+    msg.querySelector('.msg-name').style.color = member.nameColor;
+    paintAvatar(msg.querySelector('.avatar'), name);
   });
+  renderMembers();
+}
+function paintAvatar(avatar, name) {
+  const picture = avatars[name];
+  avatar.textContent = picture ? '' : [...name][0] || '?';
+  avatar.style.background = picture ? `center / cover no-repeat url("${picture}")` : '';
+}
+// One row per speaker in this log: avatar (click for a picture), name colour, bubble colour, side.
+function renderMembers() {
+  const box = $('members');
+  const names = [...new Set([...body.querySelectorAll('.msg')].map(msg => msg.dataset.name))];
+  box.hidden = $('layout').value !== 'bubble' || !names.length;
+  if (box.hidden) return;
+  const current = [...box.querySelectorAll('.member')].map(row => row.dataset.name).join('\n');
+  if (current !== names.join('\n')) {
+    box.innerHTML = '';
+    names.forEach(name => {
+      const row = document.createElement('div');
+      row.className = 'member';
+      row.dataset.name = name;
+      row.innerHTML = `<button type="button" class="avatar m-avatar" title="프로필 사진 (우클릭: 지우기)"></button>
+        <b class="m-label"></b>
+        <input type="color" class="m-name" title="이름색">
+        <input type="color" class="m-bubble" title="말풍선 색">
+        <select class="m-side"><option value="left">왼쪽</option><option value="right">오른쪽</option></select>`;
+      row.querySelector('.m-label').textContent = name;
+      box.appendChild(row);
+    });
+  }
+  box.querySelectorAll('.member').forEach(row => {
+    const member = memberOf(row.dataset.name);
+    paintAvatar(row.querySelector('.m-avatar'), row.dataset.name);
+    row.querySelector('.m-name').value = member.nameColor.toLowerCase();
+    row.querySelector('.m-bubble').value = member.bubbleColor.toLowerCase();
+    row.querySelector('.m-side').value = member.side;
+  });
+}
+function updateMember(name, change) {
+  members[name] = { ...memberOf(name), ...change };
+  chrome.storage.local.set({ eoeMembers: members });
+  paintMessages();
 }
 function shrinkImage(file, maxSide = 160, square = true) {
   return new Promise((resolve, reject) => {
@@ -208,9 +252,6 @@ function shrinkImage(file, maxSide = 160, square = true) {
   });
 }
 function paintPhotos() {
-  const side = $('sidePhoto');
-  side.classList.toggle('has-photo', Boolean(photos.side));
-  side.style.backgroundImage = photos.side ? `url("${photos.side}")` : '';
   sheet.classList.toggle('has-backdrop', Boolean(photos.backdrop));
   $('backdrop').style.backgroundImage = photos.backdrop ? `url("${photos.backdrop}")` : '';
   sheet.style.setProperty('--bd-op', String($('bdOpacity').value / 100));
@@ -218,7 +259,6 @@ function paintPhotos() {
 async function setPhoto(kind, file) {
   if (file) photos[kind] = await shrinkImage(file, 1400, false);
   else delete photos[kind];
-  if (kind === 'side' && file && $('sideLayout').value === 'none') { $('sideLayout').value = 'left'; applySettings(); }
   try { await chrome.storage.local.set({ eoePhotos: photos }); } catch (error) { console.warn(error); }
   paintPhotos();
 }
@@ -275,16 +315,13 @@ function applySettings() {
   body.style.fontSize = `${s.size}pt`;
   body.style.lineHeight = s.lineHeight;
   sheet.className = ['sheet', s.theme === 'light' ? '' : s.theme, `layout-${s.layout}`,
-    s.sideLayout === 'none' ? '' : `side-${s.sideLayout}`,
     s.auto === 'on' ? `auto say-${s.sayStyle} narr-${s.narrStyle}` : ''].filter(Boolean).join(' ');
   // Text colour: dialogue uses it as is, narration a faded mix of it and the background.
   sheet.style.color = s.textColor;
   sheet.style.setProperty('--sayink', s.textColor);
   sheet.style.setProperty('--narr', mixHex(s.textColor, s.theme === 'dark' ? '#17181b' : '#ffffff', 0.5));
   sheet.style.setProperty('--say', s.sayColor);
-  sheet.style.setProperty('--bubble', s.bubbleColor);
   ['sayStyle', 'sayColor', 'narrStyle'].forEach(id => { $(id).disabled = s.auto !== 'on'; });
-  $('myName').disabled = $('bubbleColor').disabled = s.layout !== 'bubble';
   paintMessages();
   $('sheetName').textContent = s.logName.trim();
   chrome.storage.local.set({ eoePopupSettings: s });
@@ -328,7 +365,6 @@ async function renderPng() {
   holder.style.cssText = 'position:fixed;left:-10000px;top:0;';
   const copy = sheet.cloneNode(true);
   copy.removeAttribute('id');
-  copy.classList.add('exporting');
   copy.querySelector('.body').removeAttribute('contenteditable');
   if (s.theme === 'transparent') copy.style.background = 'transparent';
   holder.appendChild(copy);
@@ -385,11 +421,11 @@ $('theme').addEventListener('change', () => {
   if (lastTheme && $('textColor').value.toLowerCase() === TEXT_DEFAULTS[lastTheme]) $('textColor').value = TEXT_DEFAULTS[$('theme').value];
   lastTheme = $('theme').value;
 });
-controls.forEach(id => $(id).addEventListener(['logName', 'sayColor', 'myName', 'bubbleColor', 'bdOpacity', 'textColor'].includes(id) ? 'input' : 'change', () => {
+controls.forEach(id => $(id).addEventListener(['logName', 'sayColor', 'bdOpacity', 'textColor'].includes(id) ? 'input' : 'change', () => {
   applySettings();
 }));
 
-// Pictures: avatars, the side photo and the background photo are picked from a file or pasted
+// Pictures: avatars and the background photo are picked from a file or pasted
 // with Ctrl+V right after clicking them; a picture pasted while typing goes into the text.
 body.addEventListener('click', event => {
   const avatar = event.target.closest('.avatar');
@@ -402,9 +438,23 @@ body.addEventListener('contextmenu', event => {
   if (avatar) { event.preventDefault(); setAvatar(avatar.closest('.msg').dataset.name, null); }
   else if (photo) { event.preventDefault(); photo.remove(); }
 });
-$('sidePhoto').addEventListener('click', () => pick({ kind: 'side' }));
-$('sidePhoto').addEventListener('contextmenu', event => { event.preventDefault(); setPhoto('side', null); });
-$('pickSide').addEventListener('click', () => pick({ kind: 'side' }));
+$('members').addEventListener('click', event => {
+  const avatar = event.target.closest('.m-avatar');
+  if (avatar) pick({ kind: 'avatar', name: avatar.closest('.member').dataset.name });
+});
+$('members').addEventListener('contextmenu', event => {
+  const avatar = event.target.closest('.m-avatar');
+  if (!avatar) return;
+  event.preventDefault();
+  setAvatar(avatar.closest('.member').dataset.name, null);
+});
+$('members').addEventListener('input', event => {
+  const name = event.target.closest('.member')?.dataset.name;
+  if (!name) return;
+  if (event.target.matches('.m-name')) updateMember(name, { nameColor: event.target.value });
+  if (event.target.matches('.m-bubble')) updateMember(name, { bubbleColor: event.target.value });
+  if (event.target.matches('.m-side')) updateMember(name, { side: event.target.value });
+});
 $('pickBackdrop').addEventListener('click', () => pick({ kind: 'backdrop' }));
 $('clearBackdrop').addEventListener('click', () => setPhoto('backdrop', null));
 $('photoFile').addEventListener('change', event => {
@@ -418,12 +468,63 @@ document.addEventListener('paste', event => {
   event.preventDefault();
   if (!usePicked(file)) insertInlinePhoto(file);
 });
+// Paint bar: select words in the preview to colour, highlight, bold or clear them.
+const paint = $('paint');
+let paintRange = null;
+document.execCommand('styleWithCSS', false, true);
+function showPaint() {
+  const selection = getSelection();
+  if (!selection.rangeCount || selection.isCollapsed || !body.contains(selection.anchorNode) || !body.contains(selection.focusNode)) {
+    if (!paint.matches(':hover') && document.activeElement?.closest?.('.paint') == null) paint.hidden = true;
+    return;
+  }
+  paintRange = selection.getRangeAt(0).cloneRange();
+  // Keep the bar over the visible part of the preview even when the selection is scrolled away.
+  const frame = document.querySelector('.preview-frame').getBoundingClientRect();
+  const raw = paintRange.getBoundingClientRect();
+  const top = Math.min(Math.max(raw.top, frame.top), frame.bottom - 20);
+  const rect = { left: raw.left, width: raw.width, top, bottom: Math.min(raw.bottom, frame.bottom) };
+  paint.hidden = false;
+  const width = paint.offsetWidth;
+  const left = Math.max(8, Math.min(document.documentElement.clientWidth - width - 8, rect.left + rect.width / 2 - width / 2));
+  const above = rect.top - paint.offsetHeight - 8;
+  paint.style.left = `${left + scrollX}px`;
+  paint.style.top = `${(above > 4 ? above : rect.bottom + 8) + scrollY}px`;
+}
+function paintWith(command, value) {
+  if (!paintRange) return;
+  const selection = getSelection();
+  selection.removeAllRanges();
+  selection.addRange(paintRange);
+  if (command === 'removeFormat') {
+    document.execCommand('removeFormat');
+    document.execCommand('hiliteColor', false, 'transparent');
+  } else {
+    document.execCommand(command, false, value);
+  }
+  paintRange = selection.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
+}
+document.addEventListener('selectionchange', () => requestAnimationFrame(showPaint));
+paint.addEventListener('mousedown', event => { if (!event.target.matches('input')) event.preventDefault(); });
+paint.addEventListener('click', event => {
+  const swatch = event.target.closest('.swatch');
+  const button = event.target.closest('button[data-cmd]');
+  if (swatch) paintWith(swatch.dataset.mode === 'back' ? 'hiliteColor' : 'foreColor', swatch.dataset.color);
+  if (button) paintWith(button.dataset.cmd);
+});
+$('paintFore').addEventListener('input', event => paintWith('foreColor', event.target.value));
+$('paintBack').addEventListener('input', event => paintWith('hiliteColor', event.target.value));
+document.addEventListener('mousedown', event => {
+  if (!event.target.closest('.paint') && !event.target.closest('#body')) paint.hidden = true;
+});
+
 $('popOut').addEventListener('click', async () => {
   await chrome.tabs.create({ url: chrome.runtime.getURL('popup.html?tab=1') });
   window.close();
 });
 
-chrome.storage.local.get(['eoePopupSettings', 'eoeAvatars', 'eoePhotos']).then(({ eoePopupSettings, eoeAvatars, eoePhotos }) => {
+chrome.storage.local.get(['eoePopupSettings', 'eoeAvatars', 'eoePhotos', 'eoeMembers']).then(({ eoePopupSettings, eoeAvatars, eoePhotos, eoeMembers }) => {
+  members = eoeMembers || {};
   avatars = eoeAvatars || {};
   photos = eoePhotos || {};
   if (IS_TAB) document.body.classList.add('tab');

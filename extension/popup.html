@@ -24,7 +24,6 @@
       <div class="preview-scale" id="previewScale">
         <article class="sheet" id="sheet">
           <div class="backdrop" id="backdrop"></div>
-          <div class="side-photo" id="sidePhoto"><span>사진 추가</span></div>
           <div class="sheet-text">
             <div class="body" id="body" contenteditable="true" spellcheck="false"></div>
             <div class="log-name" id="sheetName"></div>
@@ -38,17 +37,13 @@
       <div class="row">
         <span><b>모양</b></span>
         <span class="pair">
-          <input id="bubbleColor" type="color" value="#ececef" title="말풍선 색">
           <select id="layout">
             <option value="log">로그</option>
             <option value="bubble">말풍선</option>
           </select>
         </span>
       </div>
-      <label class="row">
-        <span><b>오른쪽 말풍선</b><small>여기 적은 이름만 오른쪽으로</small></span>
-        <input id="myName" type="text" placeholder="나">
-      </label>
+      <div class="members" id="members" hidden></div>
       <label class="row">
         <span><b>글꼴</b></span>
         <select id="font">
@@ -79,6 +74,14 @@
           <option value="transparent">투명</option>
         </select>
       </label>
+      <div class="row">
+        <span><b>배경 사진</b></span>
+        <span class="pair">
+          <input id="bdOpacity" type="range" min="0" max="100" value="30" title="진하기">
+          <button type="button" class="mini" id="pickBackdrop">고르기</button>
+          <button type="button" class="mini" id="clearBackdrop" title="지우기">×</button>
+        </span>
+      </div>
       <div class="row">
         <span><b>글자 색</b></span>
         <input id="textColor" type="color" value="#2d2f33" title="글자 색">
@@ -111,25 +114,6 @@
           <option value="plain">그대로</option>
         </select>
       </label>
-      <div class="row">
-        <span><b>옆 사진</b></span>
-        <span class="pair">
-          <button type="button" class="mini" id="pickSide">고르기</button>
-          <select id="sideLayout">
-            <option value="none">없음</option>
-            <option value="left">왼쪽</option>
-            <option value="right">오른쪽</option>
-          </select>
-        </span>
-      </div>
-      <div class="row">
-        <span><b>배경 사진</b></span>
-        <span class="pair">
-          <input id="bdOpacity" type="range" min="0" max="100" value="30" title="진하기">
-          <button type="button" class="mini" id="pickBackdrop">고르기</button>
-          <button type="button" class="mini" id="clearBackdrop" title="지우기">×</button>
-        </span>
-      </div>
       <label class="row">
         <span><b>로그 이름</b></span>
         <input id="logName" type="text" placeholder="선택">
@@ -142,6 +126,23 @@
     </div>
     <button type="button" class="link" id="openFormatter">발췌기에서 더 다듬기</button>
   </main>
+
+  <div class="paint" id="paint" hidden>
+    <span class="swatch" data-mode="fore" data-color="#C0392B" style="background:#C0392B"></span>
+    <span class="swatch" data-mode="fore" data-color="#A67C00" style="background:#A67C00"></span>
+    <span class="swatch" data-mode="fore" data-color="#2B2A28" style="background:#2B2A28"></span>
+    <span class="swatch" data-mode="fore" data-color="#FFFFFF" style="background:#FFFFFF"></span>
+    <input type="color" class="swatch-custom" id="paintFore" value="#E0729E" title="글자 색 고르기">
+    <i class="sep"></i>
+    <span class="swatch" data-mode="back" data-color="#FBE79A" style="background:#FBE79A"></span>
+    <span class="swatch" data-mode="back" data-color="#F6C9D6" style="background:#F6C9D6"></span>
+    <span class="swatch" data-mode="back" data-color="#BFE8DA" style="background:#BFE8DA"></span>
+    <input type="color" class="swatch-custom" id="paintBack" value="#D6CFF2" title="형광펜 색 고르기">
+    <i class="sep"></i>
+    <button type="button" data-cmd="bold" style="font-weight:700">B</button>
+    <button type="button" data-cmd="italic" style="font-style:italic">I</button>
+    <button type="button" data-cmd="removeFormat">지우기</button>
+  </div>
 
   <script src="html2canvas.min.js"></script>
   <script src="read-selection.js"></script>
