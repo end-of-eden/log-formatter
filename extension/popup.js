@@ -1,0 +1,162 @@
+// EOE log 발췌 popup: read the page selection, preview it as a log sheet, save it as a PNG.
+const $ = id => document.getElementById(id);
+const sheet = $('sheet');
+const body = $('body');
+const controls = ['font', 'size', 'lineHeight', 'theme', 'colors', 'logName'];
+const DEFAULTS = { font: "'Pretendard', sans-serif", size: '10', lineHeight: '1.6', theme: 'light', colors: 'keep', logName: '' };
+let picked = null;
+
+// Keep only what a log needs: paragraphs, line breaks, colour and bold.
+function cleanSelection({ html, text }, keepColors) {
+  const box = document.createElement('div');
+  if (html && html.trim()) {
+    box.innerHTML = html;
+    box.querySelectorAll('script,style,link,meta,iframe,object,embed,img,svg,video,audio,canvas,button,input,textarea,select,form').forEach(node => node.remove());
+    [...box.querySelectorAll('*')].reverse().forEach(node => {
+      const block = /^(P|DIV|H[1-6]|LI|BLOCKQUOTE|SECTION|ARTICLE|PRE)$/.test(node.tagName);
+      const inline = /^(SPAN|B|STRONG|FONT|EM|I|A|MARK|SMALL|CODE)$/.test(node.tagName);
+      if (node.tagName === 'BR') { [...node.attributes].forEach(a => node.removeAttribute(a.name)); return; }
+      if (!block && !inline) { node.replaceWith(...node.childNodes); return; }
+      // A block that holds other blocks is just a wrapper: keep its children only.
+      if (block && node.querySelector('p')) { node.replaceWith(...node.childNodes); return; }
+      const color = keepColors ? node.style.color : '';
+      const weight = node.style.fontWeight;
+      const bold = /^(B|STRONG)$/.test(node.tagName) || parseInt(weight, 10) >= 600 || weight === 'bold';
+      const replacement = document.createElement(block ? 'p' : 'span');
+      replacement.append(...node.childNodes);
+      if (color) replacement.style.color = color;
+      if (bold) replacement.style.fontWeight = '700';
+      if (!block && !color && !bold) { node.replaceWith(...replacement.childNodes); return; }
+      node.replaceWith(replacement);
+    });
+    // Loose text at the top level becomes its own paragraph.
+    let run = null;
+    [...box.childNodes].forEach(node => {
+      if (node.nodeType === Node.ELEMENT_NODE && node.tagName === 'P') { run = null; return; }
+      if (node.nodeType === Node.TEXT_NODE && !node.textContent.trim()) { node.remove(); return; }
+      if (!run) { run = document.createElement('p'); node.before(run); }
+      run.appendChild(node);
+    });
+    box.querySelectorAll('p').forEach(p => {
+      while (p.lastChild?.nodeName === 'BR') p.lastChild.remove();
+      if (!p.textContent.trim()) p.remove();
+    });
+  }
+  if (!box.textContent.trim()) {
+    box.innerHTML = '';
+    String(text || '').split(/\n\s*\n|\n/).map(line => line.trim()).filter(Boolean).forEach(line => {
+      const p = document.createElement('p');
+      p.textContent = line;
+      box.appendChild(p);
+    });
+  }
+  return box.innerHTML;
+}
+
+function settings() {
+  return Object.fromEntries(controls.map(id => [id, $(id).value]));
+}
+function applySettings() {
+  const s = settings();
+  body.style.fontFamily = s.font;
+  body.style.fontSize = `${s.size}pt`;
+  body.style.lineHeight = s.lineHeight;
+  sheet.className = `sheet ${s.theme === 'light' ? '' : s.theme}`.trim();
+  $('sheetName').textContent = s.logName.trim();
+  chrome.storage.local.set({ eoePopupSettings: s });
+}
+function renderBody() {
+  if (!picked) return;
+  body.innerHTML = cleanSelection(picked, $('colors').value === 'keep');
+  updateCount();
+}
+function updateCount() {
+  const text = body.innerText.replace(/\s/g, '');
+  $('count').textContent = text ? `${text.length.toLocaleString()}자` : '';
+}
+
+async function loadSelection() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  let result = null;
+  try {
+    [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readSelection });
+  } catch {
+    result = null; // chrome:// pages and the web store can't be read.
+  }
+  picked = result && result.text.trim() ? result : null;
+  $('empty').hidden = Boolean(picked);
+  $('main').hidden = !picked;
+  renderBody();
+}
+
+async function renderPng() {
+  const s = settings();
+  await document.fonts.ready;
+  // Capture an unscaled copy so the image is the real 600px layout.
+  const holder = document.createElement('div');
+  holder.style.cssText = 'position:fixed;left:-10000px;top:0;';
+  const copy = sheet.cloneNode(true);
+  copy.removeAttribute('id');
+  copy.querySelector('.body').removeAttribute('contenteditable');
+  if (s.theme === 'transparent') copy.style.background = 'transparent';
+  holder.appendChild(copy);
+  document.body.appendChild(holder);
+  try {
+    return await html2canvas(copy, {
+      backgroundColor: s.theme === 'transparent' ? null : s.theme === 'dark' ? '#17181b' : '#ffffff',
+      scale: 2,
+      useCORS: true
+    });
+  } finally {
+    holder.remove();
+  }
+}
+async function withBusy(button, label, task) {
+  const original = button.textContent;
+  button.disabled = true;
+  button.textContent = label;
+  try {
+    await task();
+    button.textContent = original === '이미지 복사' ? '복사됨' : '저장됨';
+    setTimeout(() => { button.textContent = original; button.disabled = false; }, 1200);
+  } catch (error) {
+    console.error(error);
+    button.textContent = '실패';
+    setTimeout(() => { button.textContent = original; button.disabled = false; }, 1600);
+  }
+}
+
+$('save').addEventListener('click', event => withBusy(event.currentTarget, '만드는 중…', async () => {
+  const canvas = await renderPng();
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${($('logName').value.trim() || 'eoe-log').replace(/[\\/:*?"<>|]/g, '_')}.png`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}));
+$('copy').addEventListener('click', event => withBusy(event.currentTarget, '만드는 중…', async () => {
+  const canvas = await renderPng();
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+  await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+}));
+$('openFormatter').addEventListener('click', async () => {
+  await chrome.runtime.sendMessage({ type: 'open-formatter', text: body.innerText, html: body.innerHTML });
+  window.close();
+});
+$('retry').addEventListener('click', loadSelection);
+body.addEventListener('input', updateCount);
+controls.forEach(id => $(id).addEventListener(id === 'logName' ? 'input' : 'change', () => {
+  applySettings();
+  if (id === 'colors') renderBody();
+}));
+
+chrome.storage.local.get('eoePopupSettings').then(({ eoePopupSettings }) => {
+  const saved = { ...DEFAULTS, ...(eoePopupSettings || {}) };
+  controls.forEach(id => { if (saved[id] != null) $(id).value = saved[id]; });
+  applySettings();
+  loadSelection();
+});

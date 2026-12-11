@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Nanum+Myeongjo:wght@400;700&family=Noto+Sans+KR:wght@400;700&family=Noto+Serif+KR:wght@400;700&display=swap">
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="top">
+    <img src="icon48.png" alt="" width="22" height="22">
+    <strong>EOE log 발췌</strong>
+    <span class="count" id="count"></span>
+  </header>
+
+  <section class="empty" id="empty" hidden>
+    <p>페이지에서 가져올 부분을 드래그한 다음<br>이 아이콘을 다시 눌러 줘.</p>
+    <button type="button" class="ghost" id="retry">다시 가져오기</button>
+  </section>
+
+  <main id="main" hidden>
+    <div class="preview-frame">
+      <div class="preview-scale" id="previewScale">
+        <article class="sheet" id="sheet">
+          <div class="body" id="body" contenteditable="true" spellcheck="false"></div>
+          <div class="log-name" id="sheetName"></div>
+        </article>
+      </div>
+    </div>
+    <p class="hint">미리보기 글은 바로 고칠 수 있어.</p>
+
+    <div class="rows">
+      <label class="row">
+        <span><b>글꼴</b></span>
+        <select id="font">
+          <option value="'Pretendard', sans-serif">프리텐다드</option>
+          <option value="'Noto Sans KR', sans-serif">노토 산스</option>
+          <option value="'Noto Serif KR', serif">노토 세리프</option>
+          <option value="'Nanum Myeongjo', serif">나눔명조</option>
+          <option value="'Gowun Batang', serif">고운바탕</option>
+        </select>
+      </label>
+      <label class="row">
+        <span><b>글자 크기</b></span>
+        <select id="size">
+          <option>9</option><option selected>10</option><option>11</option><option>12</option><option>13</option><option>14</option>
+        </select>
+      </label>
+      <label class="row">
+        <span><b>행간</b></span>
+        <select id="lineHeight">
+          <option>1.4</option><option>1.5</option><option selected>1.6</option><option>1.7</option><option>1.8</option><option>2.0</option>
+        </select>
+      </label>
+      <label class="row">
+        <span><b>배경</b></span>
+        <select id="theme">
+          <option value="light">흰색</option>
+          <option value="dark">검정</option>
+          <option value="transparent">투명</option>
+        </select>
+      </label>
+      <label class="row">
+        <span><b>글자 색</b><small>사이트에서 칠해진 색을 그대로 둘지</small></span>
+        <select id="colors">
+          <option value="keep">유지</option>
+          <option value="drop">빼기</option>
+        </select>
+      </label>
+      <label class="row">
+        <span><b>로그 이름</b></span>
+        <input id="logName" type="text" placeholder="선택">
+      </label>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="primary" id="save">PNG 저장</button>
+      <button type="button" class="ghost" id="copy">이미지 복사</button>
+    </div>
+    <button type="button" class="link" id="openFormatter">발췌기에서 더 다듬기</button>
+  </main>
+
+  <script src="html2canvas.min.js"></script>
+  <script src="read-selection.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
