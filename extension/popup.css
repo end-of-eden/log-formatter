@@ -101,8 +101,7 @@ button{
 }
 
 /* Dialogue / narration */
-.sheet{--say:#b0352a;--narr:#8b867d;}
-.sheet.dark{--narr:#98948b;}
+.sheet{--say:#b0352a;}
 .row .pair{display:flex;gap:6px;align-items:center;}
 .row .pair select{width:98px;}
 input[type=color]{flex:0 0 28px;width:28px;height:28px;padding:0;border:1px solid var(--line);border-radius:50%;background:none;overflow:hidden;cursor:pointer;-webkit-appearance:none;appearance:none;}
@@ -111,11 +110,7 @@ input[type=color]::-webkit-color-swatch{border:0;border-radius:50%;}
 select:disabled,input:disabled{opacity:.45;cursor:default;}
 .auto .speaker{font-weight:700;color:var(--say);margin-bottom:4px;}
 .auto .who{font-weight:700;color:var(--say);}
-.auto.narr-dim .body p:not(.speaker):not(.msg-name),.auto.narr-both .body p:not(.speaker):not(.msg-name){color:var(--narr);}
-.auto.narr-italic .act,.auto.narr-both .act,.auto.narr-italic .narr,.auto.narr-both .narr{font-style:italic;}
 .auto .say{color:inherit;}
-.auto.narr-dim .say,.auto.narr-both .say{color:var(--sayink);}
-.auto .say .act,.auto .narr .act{font-style:italic;}
 .auto.say-bold .say,.auto.say-both .say{font-weight:700;}
 .sheet.auto.say-color .body .say,.sheet.auto.say-both .body .say{color:var(--say);}
 .sheet.auto .body [style*="color"] > .say{color:inherit;}
@@ -131,7 +126,7 @@ select:disabled,input:disabled{opacity:.45;cursor:default;}
 .layout-bubble .msg-body{min-width:0;max-width:calc(100% - 76px);}
 .layout-bubble .msg.mine .msg-body{display:flex;flex-direction:column;align-items:flex-end;}
 .layout-bubble .msg-name{display:block;margin:0 0 4px;font:600 11px/1.4 'Pretendard',sans-serif;}
-.layout-bubble .bubble{display:flex;flex-direction:column;align-items:flex-start;gap:8px;--sayink:#26272b;--narr:#8b867d;}
+.layout-bubble .bubble{display:flex;flex-direction:column;align-items:flex-start;gap:8px;--sayink:#26272b;}
 .layout-bubble .msg.mine .bubble{align-items:flex-end;}
 .layout-bubble .bubble > p{position:relative;display:inline-block;width:fit-content;max-width:100%;margin:0;padding:8px 12px;border-radius:18px;background:var(--bubble);color:#303236;font-weight:350;line-height:1.5;text-align:left;}
 .layout-bubble .bubble > p:last-child::before{content:"";position:absolute;bottom:0;left:-7px;width:18px;height:18px;background:var(--bubble);border-bottom-right-radius:15px;}
@@ -175,3 +170,13 @@ body.tab{margin:24px auto;}
 .member .m-avatar:hover{border-color:#b0352a;}
 .member input.m-label{flex:1;min-width:0;width:auto;height:30px;font-weight:600;}
 .member select{width:74px;}
+
+/* Narration (지문): p.narr, .nar runs beside dialogue and *actions*, styled by the I/B/U/S toggles */
+.auto.narr-i .narr,.auto.narr-i .nar,.auto.narr-i .act{font-style:italic;}
+.auto.narr-b .narr,.auto.narr-b .nar,.auto.narr-b .act{font-weight:700;}
+.auto.narr-u .narr,.auto.narr-u .nar,.auto.narr-u .act{text-decoration:underline;}
+.auto.narr-s .narr,.auto.narr-s .nar,.auto.narr-s .act{text-decoration:line-through;}
+.auto.narr-u.narr-s .narr,.auto.narr-u.narr-s .nar,.auto.narr-u.narr-s .act{text-decoration:underline line-through;}
+.toggles button{width:32px;height:32px;padding:0;border:1px solid var(--line);border-radius:6px;background:#fff;color:#8a8d93;font:14px 'Noto Serif KR',Georgia,serif;cursor:pointer;}
+.toggles button.on{border-color:#b0352a;background:#b0352a;color:#fff;}
+.toggles button:disabled{opacity:.45;cursor:default;}

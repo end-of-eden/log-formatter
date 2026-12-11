@@ -5,7 +5,7 @@ const body = $('body');
 const controls = ['layout', 'bdOpacity', 'font', 'size', 'lineHeight', 'theme', 'textColor', 'auto', 'sayStyle', 'sayColor', 'narrStyle', 'logName'];
 const DEFAULTS = {
   layout: 'log', bdOpacity: '30', font: "'Pretendard', sans-serif", size: '10', lineHeight: '1.6', theme: 'light', textColor: '#303030',
-  auto: 'on', sayStyle: 'bold', sayColor: '#b0352a', narrStyle: 'dim', logName: ''
+  auto: 'on', sayStyle: 'bold', sayColor: '#b0352a', narrStyle: 'i', logName: ''
 };
 let picked = null;
 let avatars = {};      // speaker name → small data-URL picture
@@ -139,7 +139,15 @@ function markLog(root) {
     // "이름: 대사" or Teapot's "이름 | 대사".
     const named = /^\s*([^:："“「*|｜\n]{1,20}?)\s*[:：|｜]\s*/.exec(p.firstChild?.nodeType === Node.TEXT_NODE ? p.firstChild.data : '');
     if (named) wrapText(p.firstChild, named.index, named.index + named[0].length, 'who');
-    if (!hasSay) p.classList.add('narr');
+    if (!hasSay) { p.classList.add('narr'); return; }
+    // Narration beside dialogue in the same paragraph gets its own span so it can be styled apart.
+    textNodesOf(p).forEach(node => {
+      if (!node.data.trim() || node.parentElement.closest('.say, .who, .act, .nar')) return;
+      const span = document.createElement('span');
+      span.className = 'nar';
+      node.replaceWith(span);
+      span.appendChild(node);
+    });
   });
 }
 
@@ -306,11 +314,6 @@ async function setAvatar(name, file) {
   paintMessages();
 }
 
-function mixHex(a, b, amount) {
-  const parse = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
-  const [x, y] = [parse(a), parse(b)];
-  return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * amount).toString(16).padStart(2, '0')).join('');
-}
 const TEXT_DEFAULTS = { light: '#303030', dark: '#ece9e1', transparent: '#303030' };
 let lastTheme = null;
 
@@ -323,13 +326,15 @@ function applySettings() {
   body.style.fontSize = `${s.size}pt`;
   body.style.lineHeight = s.lineHeight;
   sheet.className = ['sheet', s.theme === 'light' ? '' : s.theme, `layout-${s.layout}`,
-    s.auto === 'on' ? `auto say-${s.sayStyle} narr-${s.narrStyle}` : ''].filter(Boolean).join(' ');
-  // Text colour: dialogue uses it as is, narration a faded mix of it and the background.
+    s.auto === 'on' ? `auto say-${s.sayStyle} ${[...s.narrStyle].map(k => `narr-${k}`).join(' ')}` : ''].filter(Boolean).join(' ');
   sheet.style.color = s.textColor;
   sheet.style.setProperty('--sayink', s.textColor);
-  sheet.style.setProperty('--narr', mixHex(s.textColor, s.theme === 'dark' ? '#17181b' : '#ffffff', 0.5));
   sheet.style.setProperty('--say', s.sayColor);
-  ['sayStyle', 'sayColor', 'narrStyle'].forEach(id => { $(id).disabled = s.auto !== 'on'; });
+  ['sayStyle', 'sayColor'].forEach(id => { $(id).disabled = s.auto !== 'on'; });
+  document.querySelectorAll('#narrButtons button').forEach(button => {
+    button.disabled = s.auto !== 'on';
+    button.classList.toggle('on', s.narrStyle.includes(button.dataset.style));
+  });
   paintMessages();
   $('sheetName').textContent = s.logName.trim();
   chrome.storage.local.set({ eoePopupSettings: s });
@@ -446,6 +451,14 @@ body.addEventListener('contextmenu', event => {
   if (avatar) { event.preventDefault(); setAvatar(avatar.closest('.msg').dataset.name, null); }
   else if (photo) { event.preventDefault(); photo.remove(); }
 });
+$('narrButtons').addEventListener('click', event => {
+  const button = event.target.closest('button[data-style]');
+  if (!button) return;
+  const key = button.dataset.style;
+  const value = $('narrStyle').value;
+  $('narrStyle').value = value.includes(key) ? value.replace(key, '') : value + key;
+  applySettings();
+});
 $('members').addEventListener('click', event => {
   const avatar = event.target.closest('.m-avatar');
   if (avatar) pick({ kind: 'avatar', name: avatar.closest('.member').dataset.name });
@@ -538,6 +551,7 @@ chrome.storage.local.get(['eoePopupSettings', 'eoeAvatars', 'eoePhotos', 'eoeMem
   photos = eoePhotos || {};
   if (IS_TAB) document.body.classList.add('tab');
   const saved = { ...DEFAULTS, ...(eoePopupSettings || {}) };
+  if (!/^[ibus]*$/.test(saved.narrStyle)) saved.narrStyle = DEFAULTS.narrStyle; // old 흐리게/기울임 values
   if (saved.textColor === '#2d2f33') saved.textColor = '#303030'; // the old default
   controls.forEach(id => { if (saved[id] != null) $(id).value = saved[id]; });
   lastTheme = $('theme').value;

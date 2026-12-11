@@ -105,15 +105,16 @@
           </select>
         </span>
       </div>
-      <label class="row">
-        <span><b>지문</b><small>대사 밖 서술과 *행동*</small></span>
-        <select id="narrStyle">
-          <option value="dim">흐리게</option>
-          <option value="italic">기울임</option>
-          <option value="both">흐리게+기울임</option>
-          <option value="plain">그대로</option>
-        </select>
-      </label>
+      <div class="row">
+        <span><b>지문</b></span>
+        <span class="pair toggles" id="narrButtons">
+          <input id="narrStyle" type="hidden" value="i">
+          <button type="button" data-style="i" title="기울임" style="font-style:italic">I</button>
+          <button type="button" data-style="b" title="볼드" style="font-weight:800">B</button>
+          <button type="button" data-style="u" title="밑줄" style="text-decoration:underline">U</button>
+          <button type="button" data-style="s" title="중간줄" style="text-decoration:line-through">S</button>
+        </span>
+      </div>
       <label class="row">
         <span><b>로그 이름</b></span>
         <input id="logName" type="text" placeholder="선택">
