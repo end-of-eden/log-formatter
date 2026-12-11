@@ -184,3 +184,16 @@ body.tab{margin:24px auto;}
 .toggles button:disabled{opacity:.45;cursor:default;}
 .layout-bubble .body > .msg:first-child{margin-top:0;}
 .layout-bubble .body > .msg:last-child{margin-bottom:0;}
+
+/* 프로필형 (discord): avatar on the left, name above, plain lines with no bubble — the formatter's 프로필형 */
+.layout-discord .msg{display:flex;align-items:flex-start;gap:9px;width:100%;margin:18px 0;}
+.layout-discord .avatar{display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border-radius:50%;background:#ececef;color:#686c73;font:700 10px 'Pretendard',sans-serif;cursor:pointer;user-select:none;}
+.layout-discord .msg-body{flex:1;min-width:0;}
+.layout-discord .msg-name{display:block;margin:0 0 2px;font:600 11px/1.4 'Pretendard',sans-serif;}
+.layout-discord .bubble{display:flex;flex-direction:column;gap:1px;}
+.layout-discord .bubble > p{margin:0;line-height:1.6;}
+.layout-discord .who{display:none;}
+.layout-discord .body > .msg:first-child{margin-top:0;}
+.layout-discord .body > .msg:last-child{margin-bottom:0;}
+.layout-discord .bubble > p.photo{margin:6px 0;}
+.members.no-side .m-side,.members.no-side .m-bubble{display:none;}

@@ -242,7 +242,8 @@ function paintAvatar(avatar, name) {
 function renderMembers() {
   const box = $('members');
   const names = [...new Set([...body.querySelectorAll('.msg')].map(msg => msg.dataset.name))];
-  box.hidden = $('layout').value !== 'bubble' || !names.length;
+  box.hidden = $('layout').value === 'log' || !names.length;
+  box.classList.toggle('no-side', $('layout').value === 'discord');
   if (box.hidden) return;
   const current = [...box.querySelectorAll('.member')].map(row => row.dataset.name).join('\n');
   if (current !== names.join('\n')) {
