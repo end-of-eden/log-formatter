@@ -2,12 +2,14 @@
 const $ = id => document.getElementById(id);
 const sheet = $('sheet');
 const body = $('body');
-const controls = ['font', 'size', 'lineHeight', 'theme', 'colors', 'auto', 'sayStyle', 'sayColor', 'narrStyle', 'logName'];
+const controls = ['layout', 'myName', 'font', 'size', 'lineHeight', 'theme', 'colors', 'auto', 'sayStyle', 'sayColor', 'narrStyle', 'logName'];
 const DEFAULTS = {
-  font: "'Pretendard', sans-serif", size: '10', lineHeight: '1.6', theme: 'light', colors: 'keep',
+  layout: 'log', myName: '나', font: "'Pretendard', sans-serif", size: '10', lineHeight: '1.6', theme: 'light', colors: 'keep',
   auto: 'on', sayStyle: 'bold', sayColor: '#b0352a', narrStyle: 'dim', logName: ''
 };
 let picked = null;
+let avatars = {};      // speaker name → small data-URL picture
+let avatarTarget = null; // name whose avatar was clicked last
 
 // Keep only what a log needs: paragraphs, line breaks, colour and bold.
 function cleanSelection({ html, text }, keepColors) {
@@ -137,6 +139,75 @@ function markLog(root) {
   });
 }
 
+// Gather each speaker's lines into a message so the sheet can show them as chat bubbles.
+// In the log layout these wrappers are plain blocks and look exactly like before.
+function speakerOf(p) {
+  if (p.classList.contains('speaker')) return p.textContent.trim();
+  const who = p.firstElementChild?.classList.contains('who') ? p.firstElementChild : null;
+  return who ? who.textContent.replace(/[:：]\s*$/, '').trim() : '';
+}
+function groupMessages(root) {
+  let current = null;
+  [...root.children].forEach(node => {
+    const name = node.tagName === 'P' ? speakerOf(node) : '';
+    if (name && !(current && current.dataset.name === name && !node.classList.contains('speaker'))) {
+      current = document.createElement('div');
+      current.className = 'msg';
+      current.dataset.name = name;
+      const avatar = document.createElement('span');
+      avatar.className = 'avatar';
+      avatar.contentEditable = 'false';
+      avatar.title = '눌러서 사진 넣기 · 우클릭으로 지우기';
+      const label = document.createElement('p');
+      label.className = 'msg-name';
+      label.contentEditable = 'false';
+      label.textContent = name;
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble';
+      current.append(avatar, label, bubble);
+      node.before(current);
+      if (node.classList.contains('speaker')) { node.remove(); return; }
+    }
+    if (current) current.querySelector('.bubble').appendChild(node);
+  });
+  paintMessages();
+}
+const AVATAR_TINTS = ['#c9705f', '#6f8fb8', '#7fa37a', '#b08a4f', '#9a76b0', '#5f9f9c'];
+function paintMessages() {
+  const mine = $('myName').value.split(',').map(name => name.trim()).filter(Boolean);
+  body.querySelectorAll('.msg').forEach(msg => {
+    const name = msg.dataset.name;
+    msg.classList.toggle('mine', mine.includes(name));
+    const avatar = msg.querySelector('.avatar');
+    const picture = avatars[name];
+    const tint = AVATAR_TINTS[[...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % AVATAR_TINTS.length];
+    avatar.textContent = picture ? '' : [...name][0] || '?';
+    avatar.style.background = picture ? `center / cover no-repeat url("${picture}")` : tint;
+  });
+}
+function shrinkImage(file) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      const size = 160;
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      const side = Math.min(image.width, image.height);
+      canvas.getContext('2d').drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, size, size);
+      URL.revokeObjectURL(image.src);
+      resolve(canvas.toDataURL('image/jpeg', 0.9));
+    };
+    image.onerror = reject;
+    image.src = URL.createObjectURL(file);
+  });
+}
+async function setAvatar(name, file) {
+  if (file) avatars[name] = await shrinkImage(file);
+  else delete avatars[name];
+  await chrome.storage.local.set({ eoeAvatars: avatars });
+  paintMessages();
+}
+
 function settings() {
   return Object.fromEntries(controls.map(id => [id, $(id).value]));
 }
@@ -145,10 +216,12 @@ function applySettings() {
   body.style.fontFamily = s.font;
   body.style.fontSize = `${s.size}pt`;
   body.style.lineHeight = s.lineHeight;
-  sheet.className = ['sheet', s.theme === 'light' ? '' : s.theme,
+  sheet.className = ['sheet', s.theme === 'light' ? '' : s.theme, `layout-${s.layout}`,
     s.auto === 'on' ? `auto say-${s.sayStyle} narr-${s.narrStyle}` : ''].filter(Boolean).join(' ');
   sheet.style.setProperty('--say', s.sayColor);
   ['sayStyle', 'sayColor', 'narrStyle'].forEach(id => { $(id).disabled = s.auto !== 'on'; });
+  $('myName').disabled = s.layout !== 'bubble';
+  paintMessages();
   $('sheetName').textContent = s.logName.trim();
   chrome.storage.local.set({ eoePopupSettings: s });
 }
@@ -156,6 +229,7 @@ function renderBody() {
   if (!picked) return;
   body.innerHTML = cleanSelection(picked, $('colors').value === 'keep');
   markLog(body);
+  groupMessages(body);
   updateCount();
 }
 function updateCount() {
@@ -237,12 +311,38 @@ $('openFormatter').addEventListener('click', async () => {
 });
 $('retry').addEventListener('click', loadSelection);
 body.addEventListener('input', updateCount);
-controls.forEach(id => $(id).addEventListener(id === 'logName' || id === 'sayColor' ? 'input' : 'change', () => {
+controls.forEach(id => $(id).addEventListener(['logName', 'sayColor', 'myName'].includes(id) ? 'input' : 'change', () => {
   applySettings();
   if (id === 'colors') renderBody();
 }));
 
-chrome.storage.local.get('eoePopupSettings').then(({ eoePopupSettings }) => {
+// Avatars: click to pick a picture, or click then Ctrl+V a copied image; right-click to clear.
+body.addEventListener('click', event => {
+  const avatar = event.target.closest('.avatar');
+  if (!avatar) return;
+  avatarTarget = avatar.closest('.msg').dataset.name;
+  $('avatarFile').click();
+});
+body.addEventListener('contextmenu', event => {
+  const avatar = event.target.closest('.avatar');
+  if (!avatar) return;
+  event.preventDefault();
+  setAvatar(avatar.closest('.msg').dataset.name, null);
+});
+$('avatarFile').addEventListener('change', event => {
+  const [file] = event.target.files;
+  if (file && avatarTarget) setAvatar(avatarTarget, file);
+  event.target.value = '';
+});
+document.addEventListener('paste', event => {
+  const file = [...event.clipboardData.files].find(item => item.type.startsWith('image/'));
+  if (!file || !avatarTarget) return;
+  event.preventDefault();
+  setAvatar(avatarTarget, file);
+});
+
+chrome.storage.local.get(['eoePopupSettings', 'eoeAvatars']).then(({ eoePopupSettings, eoeAvatars }) => {
+  avatars = eoeAvatars || {};
   const saved = { ...DEFAULTS, ...(eoePopupSettings || {}) };
   controls.forEach(id => { if (saved[id] != null) $(id).value = saved[id]; });
   applySettings();

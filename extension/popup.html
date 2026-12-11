@@ -27,9 +27,21 @@
         </article>
       </div>
     </div>
-    <p class="hint">미리보기 글은 바로 고칠 수 있어.</p>
+    <p class="hint">미리보기 글은 바로 고칠 수 있어. 말풍선 프로필은 눌러서 사진을 넣거나, 누른 뒤 복사한 이미지를 Ctrl+V.</p>
+    <input id="avatarFile" type="file" accept="image/*" hidden>
 
     <div class="rows">
+      <label class="row">
+        <span><b>모양</b></span>
+        <select id="layout">
+          <option value="log">로그</option>
+          <option value="bubble">말풍선</option>
+        </select>
+      </label>
+      <label class="row">
+        <span><b>내 이름</b><small>오른쪽에 둘 이름, 쉼표로 여럿</small></span>
+        <input id="myName" type="text" placeholder="나">
+      </label>
       <label class="row">
         <span><b>글꼴</b></span>
         <select id="font">
