@@ -99,3 +99,22 @@ button{
   text-decoration:underline;
   text-underline-offset:3px;
 }
+
+/* Dialogue / narration */
+.sheet{--say:#b0352a;--narr:#8b867d;}
+.sheet.dark{--narr:#98948b;}
+.row .pair{display:flex;gap:6px;align-items:center;}
+.row .pair select{width:98px;}
+input[type=color]{width:28px;height:32px;padding:2px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer;}
+select:disabled,input:disabled{opacity:.45;cursor:default;}
+.auto .speaker{font-weight:700;color:var(--say);margin-bottom:4px;}
+.auto .who{font-weight:700;color:var(--say);}
+.auto.narr-dim .body p:not(.speaker),.auto.narr-both .body p:not(.speaker){color:var(--narr);}
+.auto.narr-italic .act,.auto.narr-both .act,.auto.narr-italic .narr,.auto.narr-both .narr{font-style:italic;}
+.auto .say{color:inherit;}
+.auto.narr-dim .say,.auto.narr-both .say{color:var(--ink-say,#26272b);}
+.sheet.dark.auto.narr-dim .say,.sheet.dark.auto.narr-both .say{color:#f2efe8;}
+.auto .say .act,.auto .narr .act{font-style:italic;}
+.auto.say-bold .say,.auto.say-both .say{font-weight:700;}
+.sheet.auto.say-color .body .say,.sheet.auto.say-both .body .say{color:var(--say);}
+.sheet.auto .body [style*="color"] > .say{color:inherit;}

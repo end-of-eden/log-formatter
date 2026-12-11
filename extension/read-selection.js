@@ -23,6 +23,7 @@ function readSelection() {
       if (style.display === 'none' || style.visibility === 'hidden') { copy.remove(); return; }
       if (style.color !== baseColor) copy.style.color = style.color;
       if (parseInt(style.fontWeight, 10) >= 600) copy.style.fontWeight = style.fontWeight;
+      if (style.fontStyle === 'italic') copy.style.fontStyle = 'italic';
       if (style.display === 'block' || style.display === 'flex' || style.display === 'grid') {
         if (!/^(P|DIV|H[1-6]|LI|BLOCKQUOTE)$/.test(copy.tagName)) copy.setAttribute('data-eoe-block', '');
       }
@@ -36,6 +37,7 @@ function readSelection() {
     paragraph.append(...element.childNodes);
     if (element.style.color) paragraph.style.color = element.style.color;
     if (element.style.fontWeight) paragraph.style.fontWeight = element.style.fontWeight;
+    if (element.style.fontStyle) paragraph.style.fontStyle = element.style.fontStyle;
     element.replaceWith(paragraph);
   });
   return { text: selection.toString(), html: box.innerHTML };

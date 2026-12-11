@@ -68,6 +68,34 @@
         </select>
       </label>
       <label class="row">
+        <span><b>대사/지문 구분</b><small>"대사", *지문*, 이름 줄을 알아서 나눔</small></span>
+        <select id="auto">
+          <option value="on">켬</option>
+          <option value="off">끔</option>
+        </select>
+      </label>
+      <div class="row">
+        <span><b>대사</b><small>따옴표 안 말</small></span>
+        <span class="pair">
+          <input id="sayColor" type="color" value="#b0352a" title="대사·이름 색">
+          <select id="sayStyle">
+            <option value="bold">진하게</option>
+            <option value="color">색 강조</option>
+            <option value="both">진하게+색</option>
+            <option value="plain">그대로</option>
+          </select>
+        </span>
+      </div>
+      <label class="row">
+        <span><b>지문</b><small>대사 밖 서술과 *행동*</small></span>
+        <select id="narrStyle">
+          <option value="dim">흐리게</option>
+          <option value="italic">기울임</option>
+          <option value="both">흐리게+기울임</option>
+          <option value="plain">그대로</option>
+        </select>
+      </label>
+      <label class="row">
         <span><b>로그 이름</b></span>
         <input id="logName" type="text" placeholder="선택">
       </label>

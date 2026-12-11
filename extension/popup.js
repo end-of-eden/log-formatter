@@ -2,8 +2,11 @@
 const $ = id => document.getElementById(id);
 const sheet = $('sheet');
 const body = $('body');
-const controls = ['font', 'size', 'lineHeight', 'theme', 'colors', 'logName'];
-const DEFAULTS = { font: "'Pretendard', sans-serif", size: '10', lineHeight: '1.6', theme: 'light', colors: 'keep', logName: '' };
+const controls = ['font', 'size', 'lineHeight', 'theme', 'colors', 'auto', 'sayStyle', 'sayColor', 'narrStyle', 'logName'];
+const DEFAULTS = {
+  font: "'Pretendard', sans-serif", size: '10', lineHeight: '1.6', theme: 'light', colors: 'keep',
+  auto: 'on', sayStyle: 'bold', sayColor: '#b0352a', narrStyle: 'dim', logName: ''
+};
 let picked = null;
 
 // Keep only what a log needs: paragraphs, line breaks, colour and bold.
@@ -22,11 +25,13 @@ function cleanSelection({ html, text }, keepColors) {
       const color = keepColors ? node.style.color : '';
       const weight = node.style.fontWeight;
       const bold = /^(B|STRONG)$/.test(node.tagName) || parseInt(weight, 10) >= 600 || weight === 'bold';
+      const italic = /^(EM|I)$/.test(node.tagName) || node.style.fontStyle === 'italic';
       const replacement = document.createElement(block ? 'p' : 'span');
       replacement.append(...node.childNodes);
       if (color) replacement.style.color = color;
       if (bold) replacement.style.fontWeight = '700';
-      if (!block && !color && !bold) { node.replaceWith(...replacement.childNodes); return; }
+      if (italic) replacement.classList.add('act');
+      if (!block && !color && !bold && !italic) { node.replaceWith(...replacement.childNodes); return; }
       node.replaceWith(replacement);
     });
     // Loose text at the top level becomes its own paragraph.
@@ -53,6 +58,85 @@ function cleanSelection({ html, text }, keepColors) {
   return box.innerHTML;
 }
 
+// Tell dialogue from narration so each can be styled on its own.
+// "quoted" / “quoted” / 「quoted」 runs are dialogue, *starred* or italic runs are actions,
+// a short line on its own before others is a speaker name, "이름: 대사" gets its name marked.
+const OPEN_QUOTES = '"“「『';
+const CLOSE_FOR = { '"': '"', '“': '”', '「': '」', '『': '』' };
+function textNodesOf(element) {
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) nodes.push(node);
+  return nodes;
+}
+function wrapText(node, start, end, className) {
+  // Wraps node.data[start:end] in a span and returns the text node after it.
+  const middle = start ? node.splitText(start) : node;
+  const rest = middle.splitText(end - start);
+  const span = document.createElement('span');
+  span.className = className;
+  middle.replaceWith(span);
+  span.appendChild(middle);
+  return rest;
+}
+function markStars(paragraph) {
+  textNodesOf(paragraph).forEach(node => {
+    let current = node;
+    for (let guard = 0; guard < 50; guard++) {
+      const match = /\*{1,2}([^*\n]+?)\*{1,2}/.exec(current.data);
+      if (!match) break;
+      current = wrapText(current, match.index, match.index + match[0].length, 'act');
+      const span = current.previousSibling;
+      span.textContent = match[1];
+    }
+  });
+}
+function markQuotes(paragraph) {
+  let closer = null;
+  textNodesOf(paragraph).forEach(node => {
+    if (node.parentElement.closest('.say')) return;
+    let current = node;
+    let from = 0;
+    while (current && from <= current.data.length) {
+      const data = current.data;
+      if (!closer) {
+        let at = -1;
+        for (let i = from; i < data.length; i++) if (OPEN_QUOTES.includes(data[i])) { at = i; break; }
+        if (at < 0) break;
+        closer = CLOSE_FOR[data[at]];
+        const end = data.indexOf(closer, at + 1);
+        if (end < 0) { current = wrapText(current, at, data.length, 'say'); break; }
+        current = wrapText(current, at, end + 1, 'say');
+        closer = null;
+        from = 0;
+      } else {
+        // Still inside a quote that opened in an earlier text node.
+        const end = data.indexOf(closer, from);
+        if (end < 0) { wrapText(current, 0, data.length, 'say'); break; }
+        current = wrapText(current, 0, end + 1, 'say');
+        closer = null;
+        from = 0;
+      }
+    }
+  });
+}
+function markLog(root) {
+  const paragraphs = [...root.querySelectorAll('p')];
+  paragraphs.forEach(p => { markStars(p); markQuotes(p); });
+  paragraphs.forEach((p, index) => {
+    const text = p.textContent.trim();
+    const hasSay = Boolean(p.querySelector('.say'));
+    const next = paragraphs[index + 1];
+    if (!hasSay && text.length <= 16 && !/[.!?…~,。"“”「」*]/.test(text) && next && next.textContent.trim()) {
+      p.classList.add('speaker');
+      return;
+    }
+    const named = /^\s*([^\s:："“「*]{1,12})\s*[:：]\s*/.exec(p.firstChild?.nodeType === Node.TEXT_NODE ? p.firstChild.data : '');
+    if (named) wrapText(p.firstChild, named.index, named.index + named[0].length, 'who');
+    if (!hasSay) p.classList.add('narr');
+  });
+}
+
 function settings() {
   return Object.fromEntries(controls.map(id => [id, $(id).value]));
 }
@@ -61,13 +145,17 @@ function applySettings() {
   body.style.fontFamily = s.font;
   body.style.fontSize = `${s.size}pt`;
   body.style.lineHeight = s.lineHeight;
-  sheet.className = `sheet ${s.theme === 'light' ? '' : s.theme}`.trim();
+  sheet.className = ['sheet', s.theme === 'light' ? '' : s.theme,
+    s.auto === 'on' ? `auto say-${s.sayStyle} narr-${s.narrStyle}` : ''].filter(Boolean).join(' ');
+  sheet.style.setProperty('--say', s.sayColor);
+  ['sayStyle', 'sayColor', 'narrStyle'].forEach(id => { $(id).disabled = s.auto !== 'on'; });
   $('sheetName').textContent = s.logName.trim();
   chrome.storage.local.set({ eoePopupSettings: s });
 }
 function renderBody() {
   if (!picked) return;
   body.innerHTML = cleanSelection(picked, $('colors').value === 'keep');
+  markLog(body);
   updateCount();
 }
 function updateCount() {
@@ -149,7 +237,7 @@ $('openFormatter').addEventListener('click', async () => {
 });
 $('retry').addEventListener('click', loadSelection);
 body.addEventListener('input', updateCount);
-controls.forEach(id => $(id).addEventListener(id === 'logName' ? 'input' : 'change', () => {
+controls.forEach(id => $(id).addEventListener(id === 'logName' || id === 'sayColor' ? 'input' : 'change', () => {
   applySettings();
   if (id === 'colors') renderBody();
 }));
