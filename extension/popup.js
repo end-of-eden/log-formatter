@@ -2,9 +2,9 @@
 const $ = id => document.getElementById(id);
 const sheet = $('sheet');
 const body = $('body');
-const controls = ['layout', 'myName', 'font', 'size', 'lineHeight', 'theme', 'colors', 'auto', 'sayStyle', 'sayColor', 'narrStyle', 'logName'];
+const controls = ['layout', 'bubbleColor', 'myName', 'font', 'size', 'lineHeight', 'theme', 'colors', 'auto', 'sayStyle', 'sayColor', 'narrStyle', 'logName'];
 const DEFAULTS = {
-  layout: 'log', myName: '나', font: "'Pretendard', sans-serif", size: '10', lineHeight: '1.6', theme: 'light', colors: 'keep',
+  layout: 'log', bubbleColor: '#ececef', myName: '나', font: "'Pretendard', sans-serif", size: '10', lineHeight: '1.6', theme: 'light', colors: 'keep',
   auto: 'on', sayStyle: 'bold', sayColor: '#b0352a', narrStyle: 'dim', logName: ''
 };
 let picked = null;
@@ -164,7 +164,10 @@ function groupMessages(root) {
       label.textContent = name;
       const bubble = document.createElement('div');
       bubble.className = 'bubble';
-      current.append(avatar, label, bubble);
+      const column = document.createElement('div');
+      column.className = 'msg-body';
+      column.append(label, bubble);
+      current.append(avatar, column);
       node.before(current);
       if (node.classList.contains('speaker')) { node.remove(); return; }
     }
@@ -172,7 +175,6 @@ function groupMessages(root) {
   });
   paintMessages();
 }
-const AVATAR_TINTS = ['#c9705f', '#6f8fb8', '#7fa37a', '#b08a4f', '#9a76b0', '#5f9f9c'];
 function paintMessages() {
   const mine = $('myName').value.split(',').map(name => name.trim()).filter(Boolean);
   body.querySelectorAll('.msg').forEach(msg => {
@@ -180,9 +182,8 @@ function paintMessages() {
     msg.classList.toggle('mine', mine.includes(name));
     const avatar = msg.querySelector('.avatar');
     const picture = avatars[name];
-    const tint = AVATAR_TINTS[[...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % AVATAR_TINTS.length];
     avatar.textContent = picture ? '' : [...name][0] || '?';
-    avatar.style.background = picture ? `center / cover no-repeat url("${picture}")` : tint;
+    avatar.style.background = picture ? `center / cover no-repeat url("${picture}")` : '';
   });
 }
 function shrinkImage(file) {
@@ -219,8 +220,9 @@ function applySettings() {
   sheet.className = ['sheet', s.theme === 'light' ? '' : s.theme, `layout-${s.layout}`,
     s.auto === 'on' ? `auto say-${s.sayStyle} narr-${s.narrStyle}` : ''].filter(Boolean).join(' ');
   sheet.style.setProperty('--say', s.sayColor);
+  sheet.style.setProperty('--bubble', s.bubbleColor);
   ['sayStyle', 'sayColor', 'narrStyle'].forEach(id => { $(id).disabled = s.auto !== 'on'; });
-  $('myName').disabled = s.layout !== 'bubble';
+  $('myName').disabled = $('bubbleColor').disabled = s.layout !== 'bubble';
   paintMessages();
   $('sheetName').textContent = s.logName.trim();
   chrome.storage.local.set({ eoePopupSettings: s });
@@ -311,7 +313,7 @@ $('openFormatter').addEventListener('click', async () => {
 });
 $('retry').addEventListener('click', loadSelection);
 body.addEventListener('input', updateCount);
-controls.forEach(id => $(id).addEventListener(['logName', 'sayColor', 'myName'].includes(id) ? 'input' : 'change', () => {
+controls.forEach(id => $(id).addEventListener(['logName', 'sayColor', 'myName', 'bubbleColor'].includes(id) ? 'input' : 'change', () => {
   applySettings();
   if (id === 'colors') renderBody();
 }));

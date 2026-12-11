@@ -112,26 +112,29 @@ select:disabled,input:disabled{opacity:.45;cursor:default;}
 .auto.narr-dim .body p:not(.speaker):not(.msg-name),.auto.narr-both .body p:not(.speaker):not(.msg-name){color:var(--narr);}
 .auto.narr-italic .act,.auto.narr-both .act,.auto.narr-italic .narr,.auto.narr-both .narr{font-style:italic;}
 .auto .say{color:inherit;}
-.auto.narr-dim .say,.auto.narr-both .say{color:var(--ink-say,#26272b);}
-.sheet.dark.auto.narr-dim .say,.sheet.dark.auto.narr-both .say{color:#f2efe8;}
+.auto.narr-dim .say,.auto.narr-both .say{color:var(--sayink);}
 .auto .say .act,.auto .narr .act{font-style:italic;}
 .auto.say-bold .say,.auto.say-both .say{font-weight:700;}
 .sheet.auto.say-color .body .say,.sheet.auto.say-both .body .say{color:var(--say);}
 .sheet.auto .body [style*="color"] > .say{color:inherit;}
 
-/* Messages: plain blocks in the log layout, chat bubbles in the bubble layout */
+/* Messages: plain blocks in the log layout; in the bubble layout they copy the formatter's 말풍선형 chat. */
 .avatar,.msg-name{display:none;}
-.layout-bubble .msg{display:grid;grid-template-columns:38px minmax(0,1fr);column-gap:10px;align-items:start;margin-bottom:14px;}
-.layout-bubble .avatar{display:flex;grid-row:1 / span 2;width:38px;height:38px;border-radius:50%;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:15px;cursor:pointer;user-select:none;}
-.layout-bubble .msg-name{display:block;grid-column:2;margin:0 0 4px;font-size:.9em;font-weight:700;color:var(--say);}
-.layout-bubble .bubble{grid-column:2;justify-self:start;max-width:86%;padding:9px 13px;border-radius:4px 14px 14px 14px;background:#f2f0eb;}
-.layout-bubble .bubble p{margin-bottom:8px;}
+.sheet{--sayink:#26272b;--sheet-bg:#fff;--bubble:#ececef;}
+.sheet.dark{--sayink:#f2efe8;--sheet-bg:#17181b;}
+.sheet.transparent{--sheet-bg:transparent;}
+.layout-bubble .msg{display:flex;align-items:flex-start;gap:8px;width:calc(100% - 60px);margin:26px auto;}
+.layout-bubble .msg.mine{flex-direction:row-reverse;}
+.layout-bubble .avatar{display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border-radius:50%;background:#ececef;color:#686c73;font:700 10px 'Pretendard',sans-serif;cursor:pointer;user-select:none;}
+.layout-bubble .msg-body{min-width:0;max-width:calc(100% - 76px);}
+.layout-bubble .msg.mine .msg-body{display:flex;flex-direction:column;align-items:flex-end;}
+.layout-bubble .msg-name{display:block;margin:0 0 4px;font:600 11px/1.4 'Pretendard',sans-serif;color:var(--say);}
+.layout-bubble .bubble{display:flex;flex-direction:column;align-items:flex-start;gap:8px;--sayink:#26272b;--narr:#8b867d;}
+.layout-bubble .msg.mine .bubble{align-items:flex-end;}
+.layout-bubble .bubble > p{position:relative;display:inline-block;width:fit-content;max-width:100%;margin:0;padding:8px 12px;border-radius:18px;background:var(--bubble);color:#303236;font-weight:350;line-height:1.5;text-align:left;}
+.layout-bubble .bubble > p:last-child::before{content:"";position:absolute;bottom:0;left:-7px;width:18px;height:18px;background:var(--bubble);border-bottom-right-radius:15px;}
+.layout-bubble .bubble > p:last-child::after{content:"";position:absolute;bottom:-1px;left:-10px;width:10px;height:20px;background:var(--sheet-bg);border-bottom-right-radius:10px;}
+.layout-bubble .msg.mine .bubble > p:last-child::before{left:auto;right:-7px;border-bottom-right-radius:0;border-bottom-left-radius:15px;}
+.layout-bubble .msg.mine .bubble > p:last-child::after{left:auto;right:-10px;border-bottom-right-radius:0;border-bottom-left-radius:10px;}
+.sheet.transparent.layout-bubble .bubble > p:last-child::before,.sheet.transparent.layout-bubble .bubble > p:last-child::after{display:none;}
 .layout-bubble .who{display:none;}
-.layout-bubble .msg.mine{grid-template-columns:minmax(0,1fr);}
-.layout-bubble .msg.mine .avatar{display:none;}
-.layout-bubble .msg.mine .msg-name{grid-column:1;justify-self:end;}
-.layout-bubble .msg.mine .bubble{grid-column:1;justify-self:end;border-radius:14px 4px 14px 14px;background:#f7e4df;}
-.sheet.dark.layout-bubble .bubble{background:#25272c;}
-.sheet.dark.layout-bubble .msg.mine .bubble{background:#432622;}
-.sheet.transparent.layout-bubble .bubble{background:rgba(242,240,235,.92);}
-.layout-bubble .bubble > p:last-child{margin-bottom:0;}

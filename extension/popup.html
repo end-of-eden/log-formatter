@@ -31,13 +31,16 @@
     <input id="avatarFile" type="file" accept="image/*" hidden>
 
     <div class="rows">
-      <label class="row">
-        <span><b>모양</b></span>
-        <select id="layout">
-          <option value="log">로그</option>
-          <option value="bubble">말풍선</option>
-        </select>
-      </label>
+      <div class="row">
+        <span><b>모양</b><small>말풍선은 발췌기 말풍선형과 같은 모양</small></span>
+        <span class="pair">
+          <input id="bubbleColor" type="color" value="#ececef" title="말풍선 색">
+          <select id="layout">
+            <option value="log">로그</option>
+            <option value="bubble">말풍선</option>
+          </select>
+        </span>
+      </div>
       <label class="row">
         <span><b>내 이름</b><small>오른쪽에 둘 이름, 쉼표로 여럿</small></span>
         <input id="myName" type="text" placeholder="나">
