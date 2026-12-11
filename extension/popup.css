@@ -78,7 +78,8 @@ select,input[type=text]{
 }
 select:focus,input:focus{outline:2px solid rgba(176,53,42,.25);outline-offset:1px;}
 
-.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;}
+.top-actions{display:flex;gap:6px;margin-left:10px;}
+.top-actions button{height:30px;padding:0 14px;font-size:12px;}
 button{
   height:36px;
   border-radius:8px;
@@ -181,3 +182,5 @@ body.tab{margin:24px auto;}
 .toggles button{width:32px;height:32px;padding:0;border:1px solid var(--line);border-radius:6px;background:#fff;color:#8a8d93;font:14px 'Noto Serif KR',Georgia,serif;cursor:pointer;}
 .toggles button.on{border-color:#b0352a;background:#b0352a;color:#fff;}
 .toggles button:disabled{opacity:.45;cursor:default;}
+.layout-bubble .body > .msg:first-child{margin-top:0;}
+.layout-bubble .body > .msg:last-child{margin-bottom:0;}

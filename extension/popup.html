@@ -11,7 +11,10 @@
     <img src="icon48.png" alt="" width="22" height="22">
     <strong>EOE log 발췌</strong>
     <span class="count" id="count"></span>
-    <button type="button" class="icon-btn" id="popOut" title="큰 창으로 열기">↗</button>
+    <span class="top-actions">
+      <button type="button" class="ghost" id="copy" disabled>복사</button>
+      <button type="button" class="primary" id="save" disabled>저장</button>
+    </span>
   </header>
 
   <section class="empty" id="empty" hidden>
@@ -121,10 +124,6 @@
       </label>
     </div>
 
-    <div class="actions">
-      <button type="button" class="primary" id="save">PNG 저장</button>
-      <button type="button" class="ghost" id="copy">이미지 복사</button>
-    </div>
     <button type="button" class="link" id="openFormatter">발췌기에서 더 다듬기</button>
   </main>
 

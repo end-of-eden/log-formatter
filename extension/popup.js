@@ -394,6 +394,7 @@ async function loadSelection() {
   picked = result && result.text.trim() ? result : null;
   $('empty').hidden = Boolean(picked);
   $('main').hidden = !picked;
+  $('save').disabled = $('copy').disabled = !picked;
   renderBody();
 }
 
@@ -425,7 +426,7 @@ async function withBusy(button, label, task) {
   button.textContent = label;
   try {
     await task();
-    button.textContent = original === '이미지 복사' ? '복사됨' : '저장됨';
+    button.textContent = original === '복사' ? '복사됨' : '저장됨';
     setTimeout(() => { button.textContent = original; button.disabled = false; }, 1200);
   } catch (error) {
     console.error(error);
@@ -565,11 +566,6 @@ $('paintFore').addEventListener('input', event => paintWith('foreColor', event.t
 $('paintBack').addEventListener('input', event => paintWith('hiliteColor', event.target.value));
 document.addEventListener('mousedown', event => {
   if (!event.target.closest('.paint') && !event.target.closest('#body')) paint.hidden = true;
-});
-
-$('popOut').addEventListener('click', async () => {
-  await chrome.tabs.create({ url: chrome.runtime.getURL('popup.html?tab=1') });
-  window.close();
 });
 
 chrome.storage.local.get(['eoePopupSettings', 'eoeAvatars', 'eoePhotos', 'eoeMembers']).then(({ eoePopupSettings, eoeAvatars, eoePhotos, eoeMembers }) => {
