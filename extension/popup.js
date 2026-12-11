@@ -5,7 +5,7 @@ const body = $('body');
 const controls = ['layout', 'bdOpacity', 'font', 'size', 'lineHeight', 'theme', 'textColor', 'auto', 'sayStyle', 'sayColor', 'narrStyle', 'logName'];
 const DEFAULTS = {
   layout: 'log', bdOpacity: '30', font: "'Pretendard', sans-serif", size: '10', lineHeight: '1.6', theme: 'light', textColor: '#303030',
-  auto: 'on', sayStyle: 'bold', sayColor: '#b0352a', narrStyle: 'i', logName: ''
+  auto: 'on', sayStyle: 'bold', sayColor: '#b0352a', narrStyle: '', logName: ''
 };
 let picked = null;
 let avatars = {};      // speaker name → small data-URL picture
@@ -560,7 +560,7 @@ chrome.storage.local.get(['eoePopupSettings', 'eoeAvatars', 'eoePhotos', 'eoeMem
   photos = eoePhotos || {};
   if (IS_TAB) document.body.classList.add('tab');
   const saved = { ...DEFAULTS, ...(eoePopupSettings || {}) };
-  if (!/^[ibus]*$/.test(saved.narrStyle)) saved.narrStyle = DEFAULTS.narrStyle; // old 흐리게/기울임 values
+  if (!/^[ibus]*$/.test(saved.narrStyle) || saved.narrStyle === 'i') saved.narrStyle = DEFAULTS.narrStyle; // old defaults
   if (saved.textColor === '#2d2f33') saved.textColor = '#303030'; // the old default
   controls.forEach(id => { if (saved[id] != null) $(id).value = saved[id]; });
   lastTheme = $('theme').value;
