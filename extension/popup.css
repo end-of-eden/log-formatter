@@ -45,7 +45,7 @@ main{padding:14px 16px 16px;}
 }
 .sheet.dark{background:#17181b;color:#ece9e1;}
 .sheet.transparent{background:#fff repeating-conic-gradient(#f1f1f1 0 25%,#fff 0 50%) 0 0/16px 16px;}
-.body{outline:none;font-size:10pt;line-height:1.6;letter-spacing:-.035em;word-break:keep-all;overflow-wrap:break-word;}
+.body{outline:none;font-size:10pt;line-height:1.6;letter-spacing:-.035em;overflow-wrap:break-word;}
 .body p,.body .msg{margin:0 0 16px;}
 .body p{text-align:justify;}
 .body > :last-child,.bubble > :last-child{margin-bottom:0;}
