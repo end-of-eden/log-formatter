@@ -2,14 +2,16 @@
 const $ = id => document.getElementById(id);
 const sheet = $('sheet');
 const body = $('body');
-const controls = ['layout', 'bubbleColor', 'myName', 'font', 'size', 'lineHeight', 'theme', 'colors', 'auto', 'sayStyle', 'sayColor', 'narrStyle', 'logName'];
+const controls = ['layout', 'bubbleColor', 'myName', 'sideLayout', 'bdOpacity', 'font', 'size', 'lineHeight', 'theme', 'textColor', 'auto', 'sayStyle', 'sayColor', 'narrStyle', 'logName'];
 const DEFAULTS = {
-  layout: 'log', bubbleColor: '#ececef', myName: '나', font: "'Pretendard', sans-serif", size: '10', lineHeight: '1.6', theme: 'light', colors: 'keep',
+  layout: 'log', bubbleColor: '#ececef', myName: '나', sideLayout: 'none', bdOpacity: '30', font: "'Pretendard', sans-serif", size: '10', lineHeight: '1.6', theme: 'light', textColor: '#2d2f33',
   auto: 'on', sayStyle: 'bold', sayColor: '#b0352a', narrStyle: 'dim', logName: ''
 };
 let picked = null;
 let avatars = {};      // speaker name → small data-URL picture
-let avatarTarget = null; // name whose avatar was clicked last
+let photos = {};        // side and backdrop pictures, kept between openings
+let pasteTarget = null;  // what the next picked or pasted image is for
+const IS_TAB = new URLSearchParams(location.search).has('tab');
 
 // Keep only what a log needs: paragraphs, line breaks, colour and bold.
 function cleanSelection({ html, text }, keepColors) {
@@ -174,6 +176,7 @@ function groupMessages(root) {
     if (current) current.querySelector('.bubble').appendChild(node);
   });
   paintMessages();
+  paintPhotos();
 }
 function paintMessages() {
   const mine = $('myName').value.split(',').map(name => name.trim()).filter(Boolean);
@@ -186,28 +189,82 @@ function paintMessages() {
     avatar.style.background = picture ? `center / cover no-repeat url("${picture}")` : '';
   });
 }
-function shrinkImage(file) {
+function shrinkImage(file, maxSide = 160, square = true) {
   return new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => {
-      const size = 160;
       const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = size;
-      const side = Math.min(image.width, image.height);
-      canvas.getContext('2d').drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, size, size);
+      let sx = 0, sy = 0, sw = image.width, sh = image.height;
+      if (square) { const side = Math.min(sw, sh); sx = (sw - side) / 2; sy = (sh - side) / 2; sw = sh = side; }
+      const ratio = Math.min(1, maxSide / Math.max(sw, sh));
+      canvas.width = Math.round(sw * ratio);
+      canvas.height = Math.round(sh * ratio);
+      canvas.getContext('2d').drawImage(image, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
       URL.revokeObjectURL(image.src);
-      resolve(canvas.toDataURL('image/jpeg', 0.9));
+      resolve(canvas.toDataURL('image/jpeg', 0.88));
     };
     image.onerror = reject;
     image.src = URL.createObjectURL(file);
   });
 }
+function paintPhotos() {
+  const side = $('sidePhoto');
+  side.classList.toggle('has-photo', Boolean(photos.side));
+  side.style.backgroundImage = photos.side ? `url("${photos.side}")` : '';
+  sheet.classList.toggle('has-backdrop', Boolean(photos.backdrop));
+  $('backdrop').style.backgroundImage = photos.backdrop ? `url("${photos.backdrop}")` : '';
+  sheet.style.setProperty('--bd-op', String($('bdOpacity').value / 100));
+}
+async function setPhoto(kind, file) {
+  if (file) photos[kind] = await shrinkImage(file, 1400, false);
+  else delete photos[kind];
+  if (kind === 'side' && file && $('sideLayout').value === 'none') { $('sideLayout').value = 'left'; applySettings(); }
+  try { await chrome.storage.local.set({ eoePhotos: photos }); } catch (error) { console.warn(error); }
+  paintPhotos();
+}
+async function insertInlinePhoto(file) {
+  const source = await shrinkImage(file, 1200, false);
+  const paragraph = document.createElement('p');
+  paragraph.className = 'photo';
+  paragraph.contentEditable = 'false';
+  const image = document.createElement('img');
+  image.src = source;
+  paragraph.appendChild(image);
+  const selection = getSelection();
+  const at = selection.rangeCount && body.contains(selection.anchorNode)
+    ? selection.anchorNode.nodeType === Node.ELEMENT_NODE ? selection.anchorNode : selection.anchorNode.parentElement
+    : null;
+  const block = at?.closest('.body p, .body .msg');
+  if (block && block !== body) block.after(paragraph);
+  else body.appendChild(paragraph);
+}
+function usePicked(file) {
+  const target = pasteTarget;
+  pasteTarget = null;
+  if (!target) return false;
+  if (target.kind === 'avatar') setAvatar(target.name, file);
+  else setPhoto(target.kind, file);
+  return true;
+}
+function pick(target) {
+  pasteTarget = target;
+  $('photoFile').click();
+}
+
 async function setAvatar(name, file) {
   if (file) avatars[name] = await shrinkImage(file);
   else delete avatars[name];
   await chrome.storage.local.set({ eoeAvatars: avatars });
   paintMessages();
 }
+
+function mixHex(a, b, amount) {
+  const parse = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const [x, y] = [parse(a), parse(b)];
+  return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * amount).toString(16).padStart(2, '0')).join('');
+}
+const TEXT_DEFAULTS = { light: '#2d2f33', dark: '#ece9e1', transparent: '#2d2f33' };
+let lastTheme = null;
 
 function settings() {
   return Object.fromEntries(controls.map(id => [id, $(id).value]));
@@ -218,7 +275,12 @@ function applySettings() {
   body.style.fontSize = `${s.size}pt`;
   body.style.lineHeight = s.lineHeight;
   sheet.className = ['sheet', s.theme === 'light' ? '' : s.theme, `layout-${s.layout}`,
+    s.sideLayout === 'none' ? '' : `side-${s.sideLayout}`,
     s.auto === 'on' ? `auto say-${s.sayStyle} narr-${s.narrStyle}` : ''].filter(Boolean).join(' ');
+  // Text colour: dialogue uses it as is, narration a faded mix of it and the background.
+  sheet.style.color = s.textColor;
+  sheet.style.setProperty('--sayink', s.textColor);
+  sheet.style.setProperty('--narr', mixHex(s.textColor, s.theme === 'dark' ? '#17181b' : '#ffffff', 0.5));
   sheet.style.setProperty('--say', s.sayColor);
   sheet.style.setProperty('--bubble', s.bubbleColor);
   ['sayStyle', 'sayColor', 'narrStyle'].forEach(id => { $(id).disabled = s.auto !== 'on'; });
@@ -229,7 +291,7 @@ function applySettings() {
 }
 function renderBody() {
   if (!picked) return;
-  body.innerHTML = cleanSelection(picked, $('colors').value === 'keep');
+  body.innerHTML = cleanSelection(picked, false);
   markLog(body);
   groupMessages(body);
   updateCount();
@@ -240,12 +302,17 @@ function updateCount() {
 }
 
 async function loadSelection() {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   let result = null;
-  try {
-    [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readSelection });
-  } catch {
-    result = null; // chrome:// pages and the web store can't be read.
+  if (IS_TAB) {
+    ({ eoeLastPick: result } = await chrome.storage.local.get('eoeLastPick'));
+  } else {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    try {
+      [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readSelection });
+    } catch {
+      result = null; // chrome:// pages and the web store can't be read.
+    }
+    if (result && result.text.trim()) chrome.storage.local.set({ eoeLastPick: result });
   }
   picked = result && result.text.trim() ? result : null;
   $('empty').hidden = Boolean(picked);
@@ -261,6 +328,7 @@ async function renderPng() {
   holder.style.cssText = 'position:fixed;left:-10000px;top:0;';
   const copy = sheet.cloneNode(true);
   copy.removeAttribute('id');
+  copy.classList.add('exporting');
   copy.querySelector('.body').removeAttribute('contenteditable');
   if (s.theme === 'transparent') copy.style.background = 'transparent';
   holder.appendChild(copy);
@@ -313,40 +381,55 @@ $('openFormatter').addEventListener('click', async () => {
 });
 $('retry').addEventListener('click', loadSelection);
 body.addEventListener('input', updateCount);
-controls.forEach(id => $(id).addEventListener(['logName', 'sayColor', 'myName', 'bubbleColor'].includes(id) ? 'input' : 'change', () => {
+$('theme').addEventListener('change', () => {
+  if (lastTheme && $('textColor').value.toLowerCase() === TEXT_DEFAULTS[lastTheme]) $('textColor').value = TEXT_DEFAULTS[$('theme').value];
+  lastTheme = $('theme').value;
+});
+controls.forEach(id => $(id).addEventListener(['logName', 'sayColor', 'myName', 'bubbleColor', 'bdOpacity', 'textColor'].includes(id) ? 'input' : 'change', () => {
   applySettings();
-  if (id === 'colors') renderBody();
 }));
 
-// Avatars: click to pick a picture, or click then Ctrl+V a copied image; right-click to clear.
+// Pictures: avatars, the side photo and the background photo are picked from a file or pasted
+// with Ctrl+V right after clicking them; a picture pasted while typing goes into the text.
 body.addEventListener('click', event => {
   const avatar = event.target.closest('.avatar');
-  if (!avatar) return;
-  avatarTarget = avatar.closest('.msg').dataset.name;
-  $('avatarFile').click();
+  if (avatar) pick({ kind: 'avatar', name: avatar.closest('.msg').dataset.name });
+  else pasteTarget = null;
 });
 body.addEventListener('contextmenu', event => {
   const avatar = event.target.closest('.avatar');
-  if (!avatar) return;
-  event.preventDefault();
-  setAvatar(avatar.closest('.msg').dataset.name, null);
+  const photo = event.target.closest('p.photo');
+  if (avatar) { event.preventDefault(); setAvatar(avatar.closest('.msg').dataset.name, null); }
+  else if (photo) { event.preventDefault(); photo.remove(); }
 });
-$('avatarFile').addEventListener('change', event => {
+$('sidePhoto').addEventListener('click', () => pick({ kind: 'side' }));
+$('sidePhoto').addEventListener('contextmenu', event => { event.preventDefault(); setPhoto('side', null); });
+$('pickSide').addEventListener('click', () => pick({ kind: 'side' }));
+$('pickBackdrop').addEventListener('click', () => pick({ kind: 'backdrop' }));
+$('clearBackdrop').addEventListener('click', () => setPhoto('backdrop', null));
+$('photoFile').addEventListener('change', event => {
   const [file] = event.target.files;
-  if (file && avatarTarget) setAvatar(avatarTarget, file);
+  if (file) usePicked(file);
   event.target.value = '';
 });
 document.addEventListener('paste', event => {
   const file = [...event.clipboardData.files].find(item => item.type.startsWith('image/'));
-  if (!file || !avatarTarget) return;
+  if (!file) return;
   event.preventDefault();
-  setAvatar(avatarTarget, file);
+  if (!usePicked(file)) insertInlinePhoto(file);
+});
+$('popOut').addEventListener('click', async () => {
+  await chrome.tabs.create({ url: chrome.runtime.getURL('popup.html?tab=1') });
+  window.close();
 });
 
-chrome.storage.local.get(['eoePopupSettings', 'eoeAvatars']).then(({ eoePopupSettings, eoeAvatars }) => {
+chrome.storage.local.get(['eoePopupSettings', 'eoeAvatars', 'eoePhotos']).then(({ eoePopupSettings, eoeAvatars, eoePhotos }) => {
   avatars = eoeAvatars || {};
+  photos = eoePhotos || {};
+  if (IS_TAB) document.body.classList.add('tab');
   const saved = { ...DEFAULTS, ...(eoePopupSettings || {}) };
   controls.forEach(id => { if (saved[id] != null) $(id).value = saved[id]; });
+  lastTheme = $('theme').value;
   applySettings();
   loadSelection();
 });

@@ -11,6 +11,7 @@
     <img src="icon48.png" alt="" width="22" height="22">
     <strong>EOE log 발췌</strong>
     <span class="count" id="count"></span>
+    <button type="button" class="icon-btn" id="popOut" title="큰 창으로 열기">↗</button>
   </header>
 
   <section class="empty" id="empty" hidden>
@@ -22,17 +23,20 @@
     <div class="preview-frame">
       <div class="preview-scale" id="previewScale">
         <article class="sheet" id="sheet">
-          <div class="body" id="body" contenteditable="true" spellcheck="false"></div>
-          <div class="log-name" id="sheetName"></div>
+          <div class="backdrop" id="backdrop"></div>
+          <div class="side-photo" id="sidePhoto"><span>사진 추가</span></div>
+          <div class="sheet-text">
+            <div class="body" id="body" contenteditable="true" spellcheck="false"></div>
+            <div class="log-name" id="sheetName"></div>
+          </div>
         </article>
       </div>
     </div>
-    <p class="hint">미리보기 글은 바로 고칠 수 있어. 말풍선 프로필은 눌러서 사진을 넣거나, 누른 뒤 복사한 이미지를 Ctrl+V.</p>
-    <input id="avatarFile" type="file" accept="image/*" hidden>
+    <input id="photoFile" type="file" accept="image/*" hidden>
 
     <div class="rows">
       <div class="row">
-        <span><b>모양</b><small>말풍선은 발췌기 말풍선형과 같은 모양</small></span>
+        <span><b>모양</b></span>
         <span class="pair">
           <input id="bubbleColor" type="color" value="#ececef" title="말풍선 색">
           <select id="layout">
@@ -75,13 +79,10 @@
           <option value="transparent">투명</option>
         </select>
       </label>
-      <label class="row">
-        <span><b>글자 색</b><small>사이트에서 칠해진 색을 그대로 둘지</small></span>
-        <select id="colors">
-          <option value="keep">유지</option>
-          <option value="drop">빼기</option>
-        </select>
-      </label>
+      <div class="row">
+        <span><b>글자 색</b></span>
+        <input id="textColor" type="color" value="#2d2f33" title="글자 색">
+      </div>
       <label class="row">
         <span><b>대사/지문 구분</b><small>"대사", *지문*, 이름 줄을 알아서 나눔</small></span>
         <select id="auto">
@@ -110,6 +111,25 @@
           <option value="plain">그대로</option>
         </select>
       </label>
+      <div class="row">
+        <span><b>옆 사진</b></span>
+        <span class="pair">
+          <button type="button" class="mini" id="pickSide">고르기</button>
+          <select id="sideLayout">
+            <option value="none">없음</option>
+            <option value="left">왼쪽</option>
+            <option value="right">오른쪽</option>
+          </select>
+        </span>
+      </div>
+      <div class="row">
+        <span><b>배경 사진</b></span>
+        <span class="pair">
+          <input id="bdOpacity" type="range" min="0" max="100" value="30" title="진하기">
+          <button type="button" class="mini" id="pickBackdrop">고르기</button>
+          <button type="button" class="mini" id="clearBackdrop" title="지우기">×</button>
+        </span>
+      </div>
       <label class="row">
         <span><b>로그 이름</b></span>
         <input id="logName" type="text" placeholder="선택">
