@@ -5582,6 +5582,9 @@ writerCanvas.addEventListener('click', event => {
     items.slice(itemIndex).forEach(groupItem => groupItem.remove());
     group.after(restoredText,trailingGroup);
   }
+  // The blank caret line kept after a final bubble isn't needed once that bubble is plain text.
+  const after = restoredText.nextElementSibling;
+  if(after && !after.nextElementSibling && after.matches('p,div') && !after.textContent.trim() && !after.querySelector('img,hr,.writer-inline-chat,.writer-image')) after.remove();
   rememberWriterRange();
   cleanupEmptyBlocksBetweenChats();
   queueWriterSave();
