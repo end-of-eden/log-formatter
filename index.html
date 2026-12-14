@@ -2086,8 +2086,8 @@
   }
   .writer-inline-chat.right{flex-direction:row-reverse;}
   .writer-inline-chat-body{min-width:0;}
-  /* Reserve the opposite avatar column so long bubbles stop at the other side's name line. */
-  .writer-inline-chat-body{max-width:calc(100% - 76px);}
+  /* Long bubbles run to the far text edge, so they line up with the paragraphs. */
+  .writer-inline-chat-body{max-width:calc(100% - 38px);}
   .writer-inline-chat.right .writer-inline-chat-body{display:flex;flex-direction:column;align-items:flex-end;text-align:right;}
   .writer-inline-chat-name{
     margin:0 0 4px;
