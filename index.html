@@ -2086,8 +2086,8 @@
   }
   .writer-inline-chat.right{flex-direction:row-reverse;}
   .writer-inline-chat-body{min-width:0;}
-  /* Long bubbles run to the far text edge, so they line up with the paragraphs. */
-  .writer-inline-chat-body{max-width:calc(100% - 38px);}
+  /* Keep both avatar columns clear: a left bubble ends where a right bubble starts, and vice versa. */
+  .writer-inline-chat-body{max-width:calc(100% - 76px);}
   .writer-inline-chat.right .writer-inline-chat-body{display:flex;flex-direction:column;align-items:flex-end;text-align:right;}
   .writer-inline-chat-name{
     margin:0 0 4px;
