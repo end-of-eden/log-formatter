@@ -5344,7 +5344,9 @@ function parseWriterMessengerText(text){
   let current = null;
   let recognized = 0;
   text.replace(/\r\n?/g,'\n').split('\n').forEach(line => {
-    const timedHeader = line.match(/^\s*(.+?)\s*\/\s*((?:(?:오전|오후)\s*)?\d{1,2}:\d{2})\s*$/);
+    // "Name / 12:00", or a Discord-style "[Name | 00:09]" header line.
+    const timedHeader = line.match(/^\s*(.+?)\s*\/\s*((?:(?:오전|오후)\s*)?\d{1,2}:\d{2})\s*$/)
+      || line.match(/^\s*\[\s*([^\]|｜]+?)\s*[|｜]\s*((?:(?:오전|오후)\s*)?\d{1,2}:\d{2})\s*\]\s*$/);
     const timedMember = timedHeader
       ? membersByName.get(timedHeader[1].trim().toLocaleLowerCase())
       : null;
