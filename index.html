@@ -2180,7 +2180,8 @@
   .writer-inline-chat.discord .writer-inline-chat-body{
     display:block;
     flex:1 1 auto;
-    max-width:calc(100% - 40px);
+    /* Clear an avatar-wide strip on the right too, matching the bubble layout. */
+    max-width:calc(100% - 78px);
     text-align:left;
   }
   .writer-discord-meta{
