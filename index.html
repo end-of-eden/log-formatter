@@ -2130,7 +2130,7 @@
   .writer-inline-chat.right .writer-inline-chat-bubble{
     text-align:left;
   }
-  /* The tail is one shape: the bubble colour outside a quarter ellipse, so nothing
+  /* The tail is one clipped shape in the bubble colour, so nothing
      paints over a background photo (the old version carved the curve with a white patch). */
   .writer-inline-chat-bubble-item:last-child .writer-inline-chat-bubble::before{
     content:"";
@@ -2139,7 +2139,8 @@
     left:-7px;
     width:18px;
     height:18px;
-    background:radial-gradient(8px 17px at 0 0,transparent 96%,var(--writer-bubble-color,#ececef) 100%);
+    background:var(--writer-bubble-color,#ececef);
+    clip-path:path('M7 0H18V3A15 15 0 0 1 3 18H1.4A10 10 0 0 0 7 9Z');
     border:0!important;
     outline:0!important;
     box-shadow:none!important;
@@ -2147,7 +2148,7 @@
   .writer-inline-chat.right .writer-inline-chat-bubble-item:last-child .writer-inline-chat-bubble::before{
     right:-7px;
     left:auto;
-    background:radial-gradient(8px 17px at 100% 0,transparent 96%,var(--writer-bubble-color,#ececef) 100%);
+    transform:scaleX(-1);
   }
   .writer-inline-chat-bubble.has-svg-tail::before{display:none;}
   .writer-bubble-tail{position:absolute;bottom:0;left:-7px;display:block;}
@@ -7241,7 +7242,7 @@ async function saveWriterImage(){
     const group = bubble.closest('.writer-inline-chat');
     const color = group.style.getPropertyValue('--writer-bubble-color').trim() || '#ECECEF';
     bubble.classList.add('has-svg-tail');
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18"><path d="M8 0A8 17 0 0 1 0 17V18H18V0Z" fill="${color}"/></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18"><path d="M7 0H18V3A15 15 0 0 1 3 18H1.4A10 10 0 0 0 7 9Z" fill="${color}"/></svg>`;
     bubble.insertAdjacentHTML('beforeend',`<img class="writer-bubble-tail" src="data:image/svg+xml,${encodeURIComponent(svg)}" width="18" height="18" alt="">`);
   });
   while(cleanCanvas.lastElementChild
