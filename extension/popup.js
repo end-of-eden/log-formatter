@@ -167,14 +167,17 @@ function speakerOf(p) {
   const who = p.firstElementChild?.classList.contains('who') ? p.firstElementChild : null;
   return who ? who.textContent.replace(/\s*[:：|｜]\s*$/, '').trim() : '';
 }
-const UNNAMED = '캐릭터';
+// No names in the log: dialogue blocks split by narration take turns between two characters.
+// A guess, so clicking a message's name hands it to the other speaker.
+const UNNAMED = ['캐릭터 1', '캐릭터 2'];
 function groupMessages(root) {
   let current = null;
+  let turn = 0;
   // No names anywhere (a bare character reply): the dialogue still becomes one character's bubbles.
   const named = [...root.children].some(node => node.tagName === 'P' && speakerOf(node));
   [...root.children].forEach(node => {
     let name = node.tagName === 'P' ? speakerOf(node) : '';
-    if (!named && !current && node.querySelector?.('.say')) name = UNNAMED;
+    if (!named && !current && node.querySelector?.('.say')) name = UNNAMED[turn++ % 2];
     if (name && !(current && current.dataset.name === name && !node.classList.contains('speaker'))) {
       current = document.createElement('div');
       current.className = 'msg';
@@ -186,6 +189,7 @@ function groupMessages(root) {
       const label = document.createElement('p');
       label.className = 'msg-name';
       label.contentEditable = 'false';
+      label.title = '눌러서 화자 바꾸기';
       label.textContent = name;
       const bubble = document.createElement('div');
       bubble.className = 'bubble';
@@ -309,6 +313,13 @@ function renderMembers() {
     const label = row.querySelector('.m-label');
     if (document.activeElement !== label) label.value = member.display;
   });
+}
+// Hand a message to the next speaker in this log (with one speaker, to a second one).
+function switchSpeaker(msg) {
+  const names = [...new Set([...body.querySelectorAll('.msg')].map(m => m.dataset.name))];
+  if (names.length < 2) names.push(UNNAMED.find(name => !names.includes(name)));
+  msg.dataset.name = names[(names.indexOf(msg.dataset.name) + 1) % names.length];
+  paintMessages();
 }
 function updateMember(name, change) {
   members[name] = { ...(members[name] || {}), ...change };
@@ -569,7 +580,9 @@ controls.forEach(id => $(id).addEventListener(['logName', 'sayColor', 'bdOpacity
 // with Ctrl+V right after clicking them; a picture pasted while typing goes into the text.
 body.addEventListener('click', event => {
   const avatar = event.target.closest('.avatar');
+  const label = event.target.closest('.msg-name');
   if (avatar) pick({ kind: 'avatar', name: avatar.closest('.msg').dataset.name });
+  else if (label) switchSpeaker(label.closest('.msg'));
   else pasteTarget = null;
 });
 body.addEventListener('contextmenu', event => {
