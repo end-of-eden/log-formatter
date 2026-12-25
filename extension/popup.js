@@ -1,4 +1,4 @@
-// EOE log 발췌 popup: read the page selection, preview it as a log sheet, save it as a PNG.
+// 체리로그 popup: read the page selection, preview it as a log sheet, save it as a PNG.
 const $ = id => document.getElementById(id);
 const sheet = $('sheet');
 const body = $('body');

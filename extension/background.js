@@ -1,11 +1,11 @@
-// EOE log 발췌: the toolbar popup does the work; this worker adds the right-click entry
+// 체리로그: the toolbar popup does the work; this worker adds the right-click entry
 // and hands text over to the full formatter when asked.
 importScripts('read-selection.js');
 const FORMATTER_URL = 'https://end-of-eden.github.io/log-formatter/';
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({ id: 'eoe-open-popup', title: 'EOE log로 발췌하기', contexts: ['selection'] });
+    chrome.contextMenus.create({ id: 'eoe-open-popup', title: '체리로그로 발췌하기', contexts: ['selection'] });
   });
 });
 
