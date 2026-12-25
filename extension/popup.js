@@ -128,7 +128,16 @@ function markQuotes(paragraph) {
 function markLog(root) {
   const paragraphs = [...root.querySelectorAll('p')];
   paragraphs.forEach(p => { markStars(p); markQuotes(p); });
+  const TIME = '(?:(?:오전|오후)\\s*)?\\d{1,2}:\\d{2}';
+  const headers = [new RegExp(`^\\[\\s*([^\\]|｜]+?)\\s*[|｜]\\s*${TIME}\\s*\\]$`), new RegExp(`^(.+?)\\s*/\\s*${TIME}$`)];
   paragraphs.forEach((p, index) => {
+    // "[Name | 00:09]" (Discord) or "Name / 12:00" header lines become a speaker line, without the time.
+    const header = headers.map(re => re.exec(p.textContent.trim())).find(Boolean);
+    if (header && !p.querySelector('.say')) {
+      p.textContent = header[1].trim();
+      p.classList.add('speaker');
+      return;
+    }
     const text = p.textContent.trim();
     const hasSay = Boolean(p.querySelector('.say'));
     const next = paragraphs[index + 1];
@@ -206,8 +215,32 @@ function groupMessages(root) {
       bubble.appendChild(node);
     }
   });
+  // Like the formatter: inside a bubble the quote marks are dialogue marks, not bubble text.
+  // They're wrapped and hidden by the bubble layouts, so the 로그 layout still shows them.
+  root.querySelectorAll('.bubble .say').forEach(hideQuoteMarks);
   paintMessages();
   paintPhotos();
+}
+function hideQuoteMarks(say) {
+  const walker = document.createTreeWalker(say, NodeFilter.SHOW_TEXT);
+  const texts = [];
+  while (walker.nextNode()) if (walker.currentNode.data.trim()) texts.push(walker.currentNode);
+  if (!texts.length) return;
+  const first = texts[0], last = texts[texts.length - 1];
+  const lead = first.data.search(/\S/);
+  const close = CLOSE_FOR[first.data[lead]];
+  const end = last.data.trimEnd().length - 1;
+  if (!close || last.data[end] !== close || (first === last && end <= lead)) return;
+  const wrap = (node, at) => {
+    const mark = node.splitText(at);
+    mark.splitText(1);
+    const span = document.createElement('span');
+    span.className = 'qm';
+    mark.replaceWith(span);
+    span.append(mark);
+  };
+  wrap(last, end);
+  wrap(first, lead);
 }
 function memberOf(name) {
   const saved = members[name] || {};
@@ -326,6 +359,16 @@ async function shrinkImage(file, maxSide = 320, square = true) {
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+// For the export: html2canvas can't draw the clipped CSS tail, so each last bubble gets the same shape as an SVG.
+function svgTails(root) {
+  if (!root.classList.contains('layout-bubble')) return;
+  root.querySelectorAll('.bubble > p:last-child:not(.photo)').forEach(bubble => {
+    const color = getComputedStyle(bubble).backgroundColor || '#ECECEF';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18"><path d="M7 0H18V3A15 15 0 0 1 3 18H1.4A10 10 0 0 0 7 9Z" fill="${color}"/></svg>`;
+    bubble.classList.add('has-svg-tail');
+    bubble.insertAdjacentHTML('beforeend', `<img class="bubble-tail" src="data:image/svg+xml,${encodeURIComponent(svg)}" width="18" height="18" alt="">`);
+  });
 }
 // For the export: each avatar redrawn at exactly the pixels it will take, so html2canvas copies it 1:1.
 async function crispAvatars(root, scale) {
@@ -465,6 +508,7 @@ async function renderPng() {
   holder.appendChild(copy);
   document.body.appendChild(holder);
   await crispAvatars(copy, EXPORT_SCALE);
+  svgTails(copy);
   try {
     return await html2canvas(copy, {
       backgroundColor: s.theme === 'transparent' ? null : s.theme === 'dark' ? '#17181b' : '#ffffff',

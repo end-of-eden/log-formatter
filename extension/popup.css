@@ -131,12 +131,15 @@ select:disabled,input:disabled{opacity:.45;cursor:default;}
 .layout-bubble .bubble{display:flex;flex-direction:column;align-items:flex-start;gap:8px;--sayink:var(--bubble-ink);}
 .layout-bubble .msg.mine .bubble{align-items:flex-end;}
 .layout-bubble .bubble > p{position:relative;display:inline-block;width:fit-content;max-width:100%;margin:0;padding:8px 12px;border-radius:18px;background:var(--bubble);color:var(--bubble-ink);font-weight:350;line-height:1.5;text-align:left;}
-.layout-bubble .bubble > p:last-child::before{content:"";position:absolute;bottom:0;left:-7px;width:18px;height:18px;background:var(--bubble);border-bottom-right-radius:15px;}
-.layout-bubble .bubble > p:last-child::after{content:"";position:absolute;bottom:-1px;left:-10px;width:10px;height:20px;background:var(--sheet-bg);border-bottom-right-radius:10px;}
-.layout-bubble .msg.mine .bubble > p:last-child::before{left:auto;right:-7px;border-bottom-right-radius:0;border-bottom-left-radius:15px;}
-.layout-bubble .msg.mine .bubble > p:last-child::after{left:auto;right:-10px;border-bottom-right-radius:0;border-bottom-left-radius:10px;}
-.sheet.transparent.layout-bubble .bubble > p:last-child::before,.sheet.transparent.layout-bubble .bubble > p:last-child::after{display:none;}
+/* The tail is one clipped shape in the bubble colour (the formatter's d0f8c74), so nothing paints
+   over a background photo; html2canvas can't clip, so the saved image gets the same shape as an SVG. */
+.layout-bubble .bubble > p:last-child:not(.photo)::before{content:"";position:absolute;bottom:0;left:-7px;width:18px;height:18px;background:var(--bubble);clip-path:path('M7 0H18V3A15 15 0 0 1 3 18H1.4A10 10 0 0 0 7 9Z');}
+.layout-bubble .msg.mine .bubble > p:last-child:not(.photo)::before{left:auto;right:-7px;transform:scaleX(-1);}
+.layout-bubble .bubble > p.has-svg-tail::before{display:none;}
+.bubble-tail{position:absolute;bottom:0;left:-7px;display:block;}
+.msg.mine .bubble-tail{left:auto;right:-7px;transform:scaleX(-1);}
 .layout-bubble .who{display:none;}
+.layout-bubble .bubble .qm,.layout-discord .bubble .qm{display:none;}
 
 /* Photos: background photo and photos in the text */
 .icon-btn{margin-left:6px;width:26px;height:26px;border:1px solid var(--line);border-radius:6px;background:#fff;color:#5b5f66;cursor:pointer;font-size:13px;line-height:1;}
@@ -147,12 +150,12 @@ input[type=range]{width:70px;accent-color:#b0352a;}
 .sheet{position:relative;overflow:hidden;}
 .backdrop{display:none;position:absolute;inset:0;background:center / cover no-repeat;opacity:var(--bd-op,.3);}
 .sheet.has-backdrop .backdrop{display:block;}
+.sheet-text{position:relative;}
 .body p.photo{line-height:0;}
 .body p.photo img{display:block;max-width:100%;border-radius:4px;}
 .layout-bubble .bubble > p.photo{padding:0;background:none;overflow:hidden;border-radius:14px;}
 .layout-bubble .bubble > p.photo::before,.layout-bubble .bubble > p.photo::after{display:none;}
 body.tab{margin:24px auto;}
-.sheet.has-backdrop.layout-bubble .bubble > p:last-child::before,.sheet.has-backdrop.layout-bubble .bubble > p:last-child::after{display:none;}
 
 /* Floating paint bar over a selection in the preview, like the formatter's */
 .paint{position:absolute;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:5px;max-width:348px;padding:7px 8px;border:1px solid #3a3f37;border-radius:10px;background:#1e211f;box-shadow:0 10px 26px rgba(0,0,0,.35);}
@@ -188,7 +191,7 @@ body.tab{margin:24px auto;}
 /* 프로필형 (discord): avatar on the left, name above, plain lines with no bubble — the formatter's 프로필형 */
 .layout-discord .msg{display:flex;align-items:flex-start;gap:9px;width:100%;margin:18px 0;}
 .layout-discord .avatar{display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border-radius:50%;background:#ececef;color:#686c73;font:700 10px 'Pretendard',sans-serif;cursor:pointer;user-select:none;}
-.layout-discord .msg-body{flex:1;min-width:0;}
+.layout-discord .msg-body{flex:1 1 auto;min-width:0;max-width:calc(100% - 78px);}
 .layout-discord .msg-name{display:block;margin:0 0 2px;font:600 11px/1.4 'Pretendard',sans-serif;}
 .layout-discord .bubble{display:flex;flex-direction:column;gap:1px;}
 .layout-discord .bubble > p{margin:0;line-height:1.6;}
